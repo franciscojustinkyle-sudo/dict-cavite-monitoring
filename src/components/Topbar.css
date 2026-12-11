@@ -1,0 +1,193 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 32px;
+  background: linear-gradient(90deg, #00235b 0%, #003194 55%, #0a3fa8 100%);
+  border-top: 3px solid var(--dict-gold);
+  border-bottom: 1px solid var(255, 255, 255, 0.14);
+  box-shadow: 0 6px 20px rgba(0,24, 77, 0.22);
+  color: #ffff
+}
+ 
+.topbar__spacer,
+.topbar_space {
+  flex: 1;
+}
+ 
+.topbar__menu {
+  display: none;
+}
+ 
+
+.topbar-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+ 
+.topbar__menu-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 18, 60, 0.18);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+ 
+.topbar__menu-btn:hover,
+.topbar__menu-btn[aria-expanded="true"] {
+  background: var(--dictgold);
+  border-color: var(--dictgold);
+  color: #0b1b3a;
+}
+ 
+
+.topbar-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  min-width: 248px;
+  padding: 0 0 6px;
+  background: var(--surface);
+  border: 1px solid #c9d6ec;
+  border-radius: var(--radius);
+  box-shadow: 0 18px 36px rgba(0, 26, 84, 0.24);
+  overflow: hidden;
+  z-index: 50;
+  animation: pop 0.16s var(--ease);
+}
+ 
+.topbar-dropdown__user {
+  padding: 13px 16px;
+  display: grid;
+  gap: 3px;
+  background: linear-gradient(135deg, #001f61 0%, #0d42b0 100%);
+  border-bottom: 3px solid var(--dict-gold);
+  color: #ffffff;
+}
+ 
+.topbar-dropdown__user strong {
+  font-family: var(--font-head);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+ 
+.topbar-dropdown__user span {
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffe875;
+}
+ 
+.topbar-dropdown__divider {
+  height: 1px;
+  margin: 5px 0;
+  background: #e2e8f2;
+}
+ 
+.topbar-dropdown__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), padding-left 0.15s var(--ease);
+}
+ 
+.topbar-dropdown__item:hover {
+  background: #e8f0ff;
+  color: #002878;
+  padding-left: 20px;
+}
+ 
+.topbar-dropdown__pill {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--dict-red);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+ 
+.topbar-dropdown_item--danger {
+  color: #c81922;
+}
+ 
+.topbar-dropdown_item--danger:hover {
+  background: #fde8ea;
+  color: #a61119;
+}
+ 
+
+.switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 13px;
+  font-weight: 600;
+  color: #dce8ff;
+}
+ 
+.switcher select {
+  min-height: 30px;
+  max-width: 260px;
+  padding: 3px 12px;
+  border: 1px solid var(255, 255, 0.45);
+  border-radius: 99px;
+  background: #ffffff;
+  color: #002878;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+ 
+.switcher select:hover,
+.switcher select:focus {
+  border-color: var(--dict-gold);
+  box-shadow: 0 0 0 3px rgba(255, 255, 212, 0, 0.28);
+}
+ 
+
+.topbar .icon-btn.bell {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+ 
+.topbar .icon-btn.bell:hover {
+  background: var(--dict-gold);
+  border-color: var(--dict-gold);
+  color: #0b1b3a;
+}
+
+.topbar .bell__dot {
+  background: var(--dict-red);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #002b80;
+}
