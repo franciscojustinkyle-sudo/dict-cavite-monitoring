@@ -2,6 +2,7 @@
  
 import { useState, useCallback } from "react";
 import dictLogo from "../assets/dictlogo.png";
+import { fetchProfile, supabase } from "../lib/supabase.js";
 import "./Login.css";
  
 const DEFAULT_USERS = [
@@ -50,12 +51,12 @@ export default function Login({
   const [email, setEmail] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
  
-  const [registeredUsers, setRegisteredUsers] = useState([]);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [infoMessage, setInfoMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
  
-  const allUsers = [...users, ...registeredUsers, ...DEFAULT_USERS];
+  const allUsers = [...users, ...DEFAULT_USERS];
  
   const notify = useCallback(
     (msg) => {
@@ -85,9 +86,11 @@ export default function Login({
   }, [onLogout, notify, resetFormState]);
  
   const completeLogin = (matchedUser) => {
+    const safeUser = { ...matchedUser };
+    delete safeUser.password;
     const normalizedUser = {
-      ...matchedUser,
-      role: matchedUser.role || "User",
+      ...safeUser,
+      role: safeUser.role || "User",
     };
  
     try {
@@ -110,7 +113,7 @@ export default function Login({
     setConfirmPassword("");
   };
  
-  const handleSignIn = (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault();
     setError("");
     setInfoMessage("");
@@ -128,13 +131,51 @@ export default function Login({
  
     if (matched) {
       completeLogin(matched);
-    } else {
-      setError("Invalid username or password.");
-      notify("Invalid username or password");
+      return;
+    }
+
+    if (!supabase) {
+      setError("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
+      return;
+    }
+    if (!cleanIdentifier.includes("@")) {
+      setError("Use your email address to sign in to a Supabase account.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    let hasAuthenticatedSession = false;
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: cleanIdentifier,
+        password,
+      });
+      if (signInError) throw signInError;
+      if (!data.user) throw new Error("Supabase did not return an authenticated user.");
+
+      hasAuthenticatedSession = Boolean(data.session);
+      const profile = await fetchProfile(data.user.id);
+      if (!profile.active) {
+        throw new Error("This account is inactive. Contact an administrator.");
+      }
+      completeLogin(profile);
+    } catch (signInFailure) {
+      let message = signInFailure.message || "Unable to sign in with Supabase.";
+      if (hasAuthenticatedSession) {
+        try {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) message += ` Could not clear the incomplete session: ${signOutError.message}`;
+        } catch (signOutFailure) {
+          message += ` Could not clear the incomplete session: ${signOutFailure.message}`;
+        }
+      }
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
  
-  const handleSignUp = (e) => {
+  const handleSignUp = async (e) => {
     e.preventDefault();
     setError("");
     setInfoMessage("");
@@ -143,8 +184,8 @@ export default function Login({
     const cleanEmail = email.trim();
     const cleanName = fullName.trim();
  
-    if (!cleanUsername || !password) {
-      setError("Please enter a username and password.");
+    if (!cleanUsername || !cleanEmail || !password) {
+      setError("Please enter a username, email, and password.");
       return;
     }
  
@@ -171,22 +212,52 @@ export default function Login({
       return;
     }
  
-    const newUser = {
-      id: Date.now(),
-      username: cleanUsername,
-      name: cleanName || cleanUsername,
-      email: cleanEmail,
-      role: "User",
-      password,
-      active: true,
-    };
- 
-    setRegisteredUsers((prev) => [...prev, newUser]);
-    if (onRegister) onRegister(newUser);
- 
-    setInfoMessage("Account created. Signing you in...");
-    notify(`Account created for ${newUser.username}`);
-    completeLogin(newUser);
+    if (!supabase) {
+      setError("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    let hasAuthenticatedSession = false;
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            username: cleanUsername,
+            full_name: cleanName || cleanUsername,
+          },
+        },
+      });
+      if (signUpError) throw signUpError;
+      if (!data.user) throw new Error("Supabase did not return a newly registered user.");
+
+      hasAuthenticatedSession = Boolean(data.session);
+      if (!data.session) {
+        setInfoMessage("Account created. Check your email to confirm it, then sign in using your email address.");
+        return;
+      }
+
+      const profile = await fetchProfile(data.user.id);
+      if (onRegister) onRegister(profile);
+      setInfoMessage("Account created in Supabase. Signing you in...");
+      notify(`Account created for ${profile.username}`);
+      completeLogin(profile);
+    } catch (signUpFailure) {
+      let message = signUpFailure.message || "Unable to create your Supabase account.";
+      if (hasAuthenticatedSession) {
+        try {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) message += ` Could not clear the incomplete session: ${signOutError.message}`;
+        } catch (signOutFailure) {
+          message += ` Could not clear the incomplete session: ${signOutFailure.message}`;
+        }
+      }
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
  
   return (
@@ -230,14 +301,14 @@ export default function Login({
             )}
  
             <div className="form-group">
-              <label htmlFor="auth-username">Username</label>
+              <label htmlFor="auth-username">{isSignUp ? "Username" : "Username or Email"}</label>
               <input
                 id="auth-username"
                 type="text"
                 placeholder={
                   isSignUp
                     ? "Choose a username"
-                    : "Enter your username or email"
+                    : "Sample username or Supabase email"
                 }
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -248,13 +319,14 @@ export default function Login({
  
             {isSignUp && (
               <div className="form-group">
-                <label htmlFor="auth-email">Email (Optional)</label>
+                <label htmlFor="auth-email">Email</label>
                 <input
                   id="auth-email"
                   type="email"
                   placeholder="Enter your email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  required
                   autoComplete="email"
                 />
               </div>
@@ -300,8 +372,8 @@ export default function Login({
             {error && <div className="login-error">{error}</div>}
             {infoMessage && <div className="login-info">{infoMessage}</div>}
  
-            <button type="submit" className="login-button">
-              {isSignUp ? "Sign Up" : "Sign In"}
+            <button type="submit" className="login-button" disabled={isSubmitting}>
+              {isSubmitting ? "Please wait..." : isSignUp ? "Sign Up" : "Sign In"}
             </button>
           </form>
  

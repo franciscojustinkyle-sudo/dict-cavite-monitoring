@@ -11,6 +11,7 @@ import MapView from './Pages/MapView.jsx'
 import Reports from './Pages/Reports.jsx'
 import Notifications from './Pages/Notifications.jsx'
 import Users from './Pages/Users.jsx'
+import { supabase } from './lib/supabase.js'
 import 'leaflet/dist/leaflet.css'
  
 const PAGE_IDS = NAV.map((n) => n.id)
@@ -133,7 +134,16 @@ export default function App() {
     [notify, setAuthUser, setUserId, setUsers, users]
   )
  
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async () => {
+    if (supabase) {
+      try {
+        const { error } = await supabase.auth.signOut()
+        if (error) throw error
+      } catch (signOutFailure) {
+        notify(`Could not sign out from Supabase: ${signOutFailure.message}`)
+        return
+      }
+    }
     setAuthUser(null)
     setPage('dashboard')
     notify('Signed out')
