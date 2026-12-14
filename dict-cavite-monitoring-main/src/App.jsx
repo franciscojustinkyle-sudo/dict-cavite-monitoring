@@ -151,20 +151,20 @@ export default function App() {
     [setAuthUser, setUserId, users]
   )
  
-  const saveProject = (data) => {
-    if (data.id) {
-      setProjects((list) => list.map((p) => (p.id === data.id ? data : p)))
-    } else {
-      const next =
-        projects.reduce(
-          (max, p) => Math.max(max, Number(p.id?.replace(/\D/g, '')) || 0),
-          0
+  const saveProject = (data, options = {}) => {
+    setProjects((list) => {
+      if (options.isNew) {
+        const next = list.reduce(
+          (max, p) => Math.max(max, Number(String(p.id || '').replace(/\D/g, '')) || 0),
+          0,
         ) + 1
-      setProjects((list) => [
-        ...list,
-        { ...data, id: `P-${String(next).padStart(3, '0')}` },
-      ])
-    }
+        return [
+          ...list,
+          { ...data, id: data.id || `P-${String(next).padStart(3, '0')}` },
+        ]
+      }
+      return list.map((project) => (project.id === data.id ? data : project))
+    })
     notify('Project saved')
   }
  

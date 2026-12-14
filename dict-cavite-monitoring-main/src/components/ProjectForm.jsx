@@ -1,11 +1,150 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from './Icon.jsx'
 import Modal from './Modal.jsx'
-import ProjectForm from './ProjectForm.jsx'
 import { EmptyState, PageHeader, ProgressBar, StatusBadge } from './ui.jsx'
 import { CATEGORIES, STATUSES, can } from '../lib/rules.js'
 import { daysFromToday, fmtDate, peso } from '../lib/format.js'
 import { MUNICIPALITIES, muniName } from '../data/municipalities.js'
+
+export function ProjectForm({ project, restricted = false, onCancel, onSubmit }) {
+  const [form, setForm] = useState(() => ({
+    id: project?.id || '',
+    name: project?.name || '',
+    category: project?.category || CATEGORIES[0],
+    municipalityId: project?.municipalityId || project?.muniId || MUNICIPALITIES[0]?.id || '',
+    status: project?.status || STATUSES[0],
+    progress: project?.progress ?? 0,
+    budget: project?.budget ?? 0,
+    spent: project?.spent ?? 0,
+    start: project?.start || '',
+    end: project?.end || '',
+    lead: project?.lead || '',
+    notes: project?.notes || '',
+  }))
+  const [error, setError] = useState('')
+
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  const submit = (event) => {
+    event.preventDefault()
+
+    const progress = Number(form.progress)
+    const budget = Number(form.budget)
+    const spent = Number(form.spent)
+
+    if (!restricted && (!form.name.trim() || !form.municipalityId || !form.category)) {
+      setError('Project name, category, and municipality are required.')
+      return
+    }
+    if (!Number.isFinite(progress) || progress < 0 || progress > 100) {
+      setError('Progress must be between 0 and 100.')
+      return
+    }
+    if (!restricted && (!Number.isFinite(budget) || budget < 0 || !Number.isFinite(spent) || spent < 0)) {
+      setError('Budget and spent must be valid non-negative amounts.')
+      return
+    }
+    if (!restricted && form.start && form.end && form.end < form.start) {
+      setError('Deadline cannot be earlier than the start date.')
+      return
+    }
+
+    onSubmit?.({
+      ...form,
+      name: form.name.trim(),
+      lead: form.lead.trim(),
+      notes: form.notes.trim(),
+      progress,
+      budget,
+      spent,
+    })
+  }
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <div className="form__fields">
+        {restricted && (
+          <p className="form__note">
+            Your account can update progress and status, but other project details are read-only.
+          </p>
+        )}
+        <label className="field">
+          <span className="field__label">Project name</span>
+          <input value={form.name} onChange={update('name')} required={!restricted} disabled={restricted} />
+        </label>
+        <div className="form__row">
+          <label className="field">
+            <span className="field__label">Category</span>
+            <select value={form.category} onChange={update('category')} disabled={restricted}>
+              {CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field__label">Municipality</span>
+            <select value={form.municipalityId} onChange={update('municipalityId')} required={!restricted} disabled={restricted}>
+              {MUNICIPALITIES.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="form__row">
+          <label className="field">
+            <span className="field__label">Status</span>
+            <select value={form.status} onChange={update('status')}>
+              {STATUSES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field__label">Progress (%)</span>
+            <input type="number" min="0" max="100" value={form.progress} onChange={update('progress')} />
+          </label>
+        </div>
+        <div className="form__row">
+          <label className="field">
+            <span className="field__label">Budget (PHP)</span>
+            <input type="number" min="0" step="0.01" value={form.budget} onChange={update('budget')} disabled={restricted} />
+          </label>
+          <label className="field">
+            <span className="field__label">Spent (PHP)</span>
+            <input type="number" min="0" step="0.01" value={form.spent} onChange={update('spent')} disabled={restricted} />
+          </label>
+        </div>
+        <div className="form__row">
+          <label className="field">
+            <span className="field__label">Start date</span>
+            <input type="date" value={form.start} onChange={update('start')} disabled={restricted} />
+          </label>
+          <label className="field">
+            <span className="field__label">Deadline</span>
+            <input type="date" value={form.end} onChange={update('end')} disabled={restricted} />
+          </label>
+        </div>
+        <label className="field">
+          <span className="field__label">Project lead</span>
+          <input value={form.lead} onChange={update('lead')} disabled={restricted} />
+        </label>
+        <label className="field">
+          <span className="field__label">Notes</span>
+          <textarea rows="3" value={form.notes} onChange={update('notes')} disabled={restricted} />
+        </label>
+        {error && <p className="field__error">{error}</p>}
+      </div>
+      <div className="form__actions">
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn--primary">
+          {project ? 'Save changes' : 'Add project'}
+        </button>
+      </div>
+    </form>
+  )
+}
  
 const SORTS = {
   end: { label: 'Deadline (soonest)', fn: (a, b) => (a.end || '').localeCompare(b.end || '') },
@@ -259,6 +398,7 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
         <Modal
           title={editing === 'new' ? 'New project' : canEdit ? 'Edit project' : 'Update progress'}
           onClose={() => setEditing(null)}
+          bodyClassName="modal__body--form"
         >
           <ProjectForm
             project={editing === 'new' ? null : editing}

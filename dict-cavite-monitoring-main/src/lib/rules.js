@@ -3,10 +3,10 @@ import { daysFromToday, fmtDate, peso } from './format.js'
 export const STATUS = ['Planning', 'Ongoing', 'Completed', 'Delayed', 'On hold']
 export const STATUSES = STATUS
 export const CATEGORIES = [
-  'Free WIFI',
+  'Free Wi-Fi',
   'Connectivity',
   'Digital Skills',
-  'E- Governance',
+  'eGovernance',
   'Cybersecurity',
   'Infrastructure',
 ]

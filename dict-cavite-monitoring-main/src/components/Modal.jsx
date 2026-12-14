@@ -9,6 +9,7 @@ export default function Modal({
   footer,
   wide = false,
   closeOnBackdrop = true,
+  bodyClassName = '',
 }) {
   const ref = useRef(null)
   const titleId = useId()
@@ -46,7 +47,7 @@ export default function Modal({
       className={`modal ${wide ? 'modal--wide' : ''}`}
       aria-labelledby={titleId}
       aria-describedby={subtitle ? descId : undefined}
-      onClose={onClose}
+      onCancel={onClose}
       onClick={handleBackdropClick}
     >
       <div className="modal__surface">
@@ -70,7 +71,7 @@ export default function Modal({
           </button>
         </div>
  
-        <div className="modal__body">{children}</div>
+        <div className={`modal__body ${bodyClassName}`.trim()}>{children}</div>
  
         {footer && <div className="modal__foot">{footer}</div>}
       </div>

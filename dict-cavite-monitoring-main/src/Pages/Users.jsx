@@ -167,76 +167,79 @@ export default function Users({ users = [], me, onSave, onDelete, onReset }) {
           title={editing.id ? 'Edit user' : 'Add user'}
           subtitle="Manage account details and access role."
           onClose={() => setEditing(null)}
+          bodyClassName="modal__body--form"
         >
           <form className="form" onSubmit={saveUser}>
-            <div className="form__row">
-              <label className="field">
-                <span className="field__label">Full name</span>
+            <div className="form__fields">
+              <div className="form__row">
+                <label className="field">
+                  <span className="field__label">Full name</span>
+                  <input
+                    value={editing.name}
+                    onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="field__label">Username</span>
+                  <input
+                    value={editing.username}
+                    onChange={(event) => setEditing({ ...editing, username: event.target.value })}
+                    required
+                  />
+                </label>
+              </div>
+              <div className="form__row">
+                <label className="field">
+                  <span className="field__label">Email</span>
+                  <input
+                    type="email"
+                    value={editing.email}
+                    onChange={(event) => setEditing({ ...editing, email: event.target.value })}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="field__label">Password</span>
+                  <input
+                    type="password"
+                    value={editing.password || ''}
+                    onChange={(event) => setEditing({ ...editing, password: event.target.value })}
+                    placeholder={editing.id ? 'Leave blank to keep current password' : ''}
+                    required={!editing.id}
+                  />
+                </label>
+              </div>
+              <div className="form__row">
+                <label className="field">
+                  <span className="field__label">Role</span>
+                  <select
+                    value={editing.role}
+                    onChange={(event) => setEditing({ ...editing, role: event.target.value })}
+                  >
+                    {Object.entries(ROLES).map(([key, role]) => (
+                      <option key={key} value={key}>{role.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field__label">Office</span>
+                  <input
+                    value={editing.office}
+                    onChange={(event) => setEditing({ ...editing, office: event.target.value })}
+                  />
+                </label>
+              </div>
+              <label className="check">
                 <input
-                  value={editing.name}
-                  onChange={(event) => setEditing({ ...editing, name: event.target.value })}
-                  required
+                  type="checkbox"
+                  checked={Boolean(editing.active)}
+                  onChange={(event) => setEditing({ ...editing, active: event.target.checked })}
                 />
+                Active account
               </label>
-              <label className="field">
-                <span className="field__label">Username</span>
-                <input
-                  value={editing.username}
-                  onChange={(event) => setEditing({ ...editing, username: event.target.value })}
-                  required
-                />
-              </label>
+              {formError && <p className="field__error">{formError}</p>}
             </div>
-            <div className="form__row">
-              <label className="field">
-                <span className="field__label">Email</span>
-                <input
-                  type="email"
-                  value={editing.email}
-                  onChange={(event) => setEditing({ ...editing, email: event.target.value })}
-                  required
-                />
-              </label>
-              <label className="field">
-                <span className="field__label">Password</span>
-                <input
-                  type="password"
-                  value={editing.password || ''}
-                  onChange={(event) => setEditing({ ...editing, password: event.target.value })}
-                  placeholder={editing.id ? 'Leave blank to keep current password' : ''}
-                  required={!editing.id}
-                />
-              </label>
-            </div>
-            <div className="form__row">
-              <label className="field">
-                <span className="field__label">Role</span>
-                <select
-                  value={editing.role}
-                  onChange={(event) => setEditing({ ...editing, role: event.target.value })}
-                >
-                  {Object.entries(ROLES).map(([key, role]) => (
-                    <option key={key} value={key}>{role.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">Office</span>
-                <input
-                  value={editing.office}
-                  onChange={(event) => setEditing({ ...editing, office: event.target.value })}
-                />
-              </label>
-            </div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={Boolean(editing.active)}
-                onChange={(event) => setEditing({ ...editing, active: event.target.checked })}
-              />
-              Active account
-            </label>
-            {formError && <p className="field__error">{formError}</p>}
             <div className="form__actions">
               <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
               <button type="submit" className="btn btn--primary">
