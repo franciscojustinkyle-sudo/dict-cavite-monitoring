@@ -29,7 +29,6 @@ export default function App() {
   const [page, setPage] = useState(readHash)
   const [muniFilter, setMuniFilter] = useState('')
   const [selectedMuni, setSelectedMuni] = useState(null)
-  const [navOpen, setNavOpen] = useState(false)
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
  
@@ -72,7 +71,6 @@ export default function App() {
  
   const go = useCallback((target, muni = '') => {
     setMuniFilter(muni)
-    setNavOpen(false)
     if (window.location.hash.replace('#', '') === target) setPage(target)
     else window.location.hash = target
   }, [])
@@ -137,7 +135,6 @@ export default function App() {
  
   const handleLogout = useCallback(() => {
     setAuthUser(null)
-    setNavOpen(false)
     setPage('dashboard')
     notify('Signed out')
   }, [notify, setAuthUser])
@@ -293,7 +290,7 @@ export default function App() {
   }
  
   return (
-    <div className={`shell ${navOpen ? 'is-nav-open' : ''}`}>
+    <div className="shell">
       <a
         className="skip"
         href="#main"
@@ -310,26 +307,15 @@ export default function App() {
         page={view}
         onNavigate={(id) => go(id)}
         unread={unread}
-        open={navOpen}
         onLogout={handleLogout}
       />
-      {navOpen && (
-        <button
-          type="button"
-          className="scrim"
-          aria-label="Close menu"
-          onClick={() => setNavOpen(false)}
-        />
-      )}
  
       <div className="shell__main">
         <Topbar
           me={me}
           users={users}
           onSwitch={handleSwitchUser}
-          onLogout={handleLogout}
           unread={unread}
-          onMenu={() => setNavOpen(true)}
           onBell={() => go('notifications')}
         />
         <main id="main" tabIndex={-1} className="content">
