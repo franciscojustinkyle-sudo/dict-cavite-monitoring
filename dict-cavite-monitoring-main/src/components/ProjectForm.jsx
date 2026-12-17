@@ -20,6 +20,10 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
     end: project?.end || '',
     lead: project?.lead || '',
     notes: project?.notes || '',
+    location: project?.location || '',
+    description: project?.description || project?.notes || '',
+    latitude: project?.latitude ?? '',
+    longitude: project?.longitude ?? '',
   }))
   const [error, setError] = useState('')
 
@@ -33,6 +37,8 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
     const progress = Number(form.progress)
     const budget = Number(form.budget)
     const spent = Number(form.spent)
+    const latitude = form.latitude === '' ? null : Number(form.latitude)
+    const longitude = form.longitude === '' ? null : Number(form.longitude)
 
     if (!restricted && (!form.name.trim() || !form.municipalityId || !form.category)) {
       setError('Project name, category, and municipality are required.')
@@ -50,15 +56,26 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
       setError('Deadline cannot be earlier than the start date.')
       return
     }
+    if (
+      (latitude != null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
+      (longitude != null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
+    ) {
+      setError('Enter valid latitude and longitude coordinates.')
+      return
+    }
 
     onSubmit?.({
       ...form,
       name: form.name.trim(),
       lead: form.lead.trim(),
       notes: form.notes.trim(),
+      location: form.location.trim(),
+      description: form.description.trim(),
       progress,
       budget,
       spent,
+      latitude,
+      longitude,
     })
   }
 
@@ -106,6 +123,41 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
             <input type="number" min="0" max="100" value={form.progress} onChange={update('progress')} />
           </label>
         </div>
+        <label className="field">
+          <span className="field__label">Project location</span>
+          <input
+            value={form.location}
+            onChange={update('location')}
+            disabled={restricted}
+            placeholder="Address or site name"
+          />
+        </label>
+        <div className="form__row">
+          <label className="field">
+            <span className="field__label">Latitude</span>
+            <input
+              type="number"
+              min="-90"
+              max="90"
+              step="any"
+              value={form.latitude}
+              onChange={update('latitude')}
+              disabled={restricted}
+            />
+          </label>
+          <label className="field">
+            <span className="field__label">Longitude</span>
+            <input
+              type="number"
+              min="-180"
+              max="180"
+              step="any"
+              value={form.longitude}
+              onChange={update('longitude')}
+              disabled={restricted}
+            />
+          </label>
+        </div>
         <div className="form__row">
           <label className="field">
             <span className="field__label">Budget (PHP)</span>
@@ -131,8 +183,8 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
           <input value={form.lead} onChange={update('lead')} disabled={restricted} />
         </label>
         <label className="field">
-          <span className="field__label">Notes</span>
-          <textarea rows="3" value={form.notes} onChange={update('notes')} disabled={restricted} />
+          <span className="field__label">Description</span>
+          <textarea rows="3" value={form.description} onChange={update('description')} disabled={restricted} />
         </label>
         {error && <p className="field__error">{error}</p>}
       </div>

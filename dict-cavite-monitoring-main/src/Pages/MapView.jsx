@@ -6,6 +6,8 @@ import { pesoShort } from '../lib/format.js'
 
 export default function MapView({
   projects = [],
+  infrastructure = [],
+  activities = [],
   alerts = [],
   selectedId,
   onSelect,
@@ -51,6 +53,8 @@ export default function MapView({
         <section className="panel panel--flush" aria-label="Cavite project map">
           <CaviteMap
             projects={projects}
+            infrastructure={infrastructure}
+            activities={activities}
             alerts={alerts}
             selectedId={selectedId}
             onSelect={onSelect}

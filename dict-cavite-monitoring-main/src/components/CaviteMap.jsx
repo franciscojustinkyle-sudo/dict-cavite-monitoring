@@ -25,6 +25,8 @@ function escapeHtml(value) {
 
 export default function CaviteMap({
   projects = [],
+  infrastructure = [],
+  activities = [],
   alerts = [],
   selectedId,
   onSelect,
@@ -32,6 +34,7 @@ export default function CaviteMap({
   const mapElementRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef({})
+  const recordLayerRef = useRef(null)
 
   const stats = useMemo(() => {
     const criticalProjectIds = new Set(
@@ -90,13 +93,68 @@ export default function CaviteMap({
     }).addTo(map)
 
     mapRef.current = map
+    recordLayerRef.current = L.layerGroup().addTo(map)
 
     return () => {
       map.remove()
       mapRef.current = null
       markersRef.current = {}
+      recordLayerRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    const layer = recordLayerRef.current
+    if (!layer) return
+    layer.clearLayers()
+
+    const records = [
+      ...projects
+        .filter((record) => record.latitude != null && record.longitude != null)
+        .map((record) => ({ ...record, recordType: 'Project' })),
+      ...infrastructure.map((record) => ({ ...record, recordType: 'Infrastructure' })),
+      ...activities.map((record) => ({ ...record, recordType: 'Activity' })),
+    ]
+
+    records.forEach((record) => {
+      const latitude = Number(record.latitude)
+      const longitude = Number(record.longitude)
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) return
+
+      const location = record.location || record.address || record.venue ||
+        MUNICIPALITIES.find((municipality) => municipality.id === record.municipalityId)?.name || ''
+      const color = record.recordType === 'Project'
+        ? '#1854e6'
+        : record.recordType === 'Infrastructure'
+          ? '#157a4c'
+          : '#c47f00'
+      const popup = `<div class="leaflet-project-popup">
+        <strong>${escapeHtml(record.name)}</strong>
+        <span class="leaflet-project-location">${escapeHtml(location)}</span>
+        ${(record.type || record.category) ? `<span>${escapeHtml(record.type || record.category)}</span>` : ''}
+        ${record.status ? `<span>Status: ${escapeHtml(record.status)}</span>` : ''}
+        ${record.recordType === 'Project' ? `<span>Progress: ${Number(record.progress) || 0}%</span>` : ''}
+        ${record.description ? `<p>${escapeHtml(record.description)}</p>` : ''}
+      </div>`
+
+      L.circleMarker([latitude, longitude], {
+        radius: 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.95,
+      })
+        .bindPopup(popup, { minWidth: 200, maxWidth: 300 })
+        .addTo(layer)
+    })
+  }, [projects, infrastructure, activities])
 
   useEffect(() => {
     const map = mapRef.current
@@ -205,6 +263,9 @@ export default function CaviteMap({
         <li><i className="legend__dot legend__dot--alert" />Needs attention</li>
         <li><i className="legend__dot legend__dot--done" />All completed</li>
         <li><i className="legend__dot legend__dot--none" />No projects</li>
+        <li><i className="legend__dot legend__dot--infrastructure" />Infrastructure</li>
+        <li><i className="legend__dot legend__dot--activity" />Activities</li>
+        <li><i className="legend__dot legend__dot--project-site" />Project sites</li>
       </ul>
     </div>
   )

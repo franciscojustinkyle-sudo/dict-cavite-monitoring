@@ -419,6 +419,9 @@ input[type='checkbox'] { width: 18px; min-height: 18px; accent-color: var(--blue
 .legend__dot--alert { background: var(--bad); }
 .legend__dot--done { background: var(--ok); }
 .legend__dot--none { background: var(--surface); border: 1.5px dashed var(--line-strong); }
+.legend__dot--infrastructure { background: #157a4c; }
+.legend__dot--activity { background: #c47f00; }
+.legend__dot--project-site { background: #1854e6; }
 .legend__note { width: 100%; color: var(--muted); }
 
 .map-page { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); align-items: start; }

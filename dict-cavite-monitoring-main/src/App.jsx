@@ -11,7 +11,16 @@ import MapView from './Pages/MapView.jsx'
 import Reports from './Pages/Reports.jsx'
 import Notifications from './Pages/Notifications.jsx'
 import Users from './Pages/Users.jsx'
-import { supabase } from './lib/supabase.js'
+import {
+  fetchAppUsers,
+  fetchMapRecords,
+  fetchProjects,
+  removeAppUser,
+  removeProject as removeProjectFromSupabase,
+  supabase,
+  upsertAppUser,
+  upsertProject,
+} from './lib/supabase.js'
 import 'leaflet/dist/leaflet.css'
  
 const PAGE_IDS = NAV.map((n) => n.id)
@@ -26,12 +35,16 @@ export default function App() {
   const [userId, setUserId] = useLocalStorage('dict.userId', 'u-1')
   const [authUser, setAuthUser] = useLocalStorage('dict.authUser', null)
   const [read, setRead] = useLocalStorage('dict.readAlerts', [])
+  const [infrastructure, setInfrastructure] = useState([])
+  const [activities, setActivities] = useState([])
  
   const [page, setPage] = useState(readHash)
   const [muniFilter, setMuniFilter] = useState('')
   const [selectedMuni, setSelectedMuni] = useState(null)
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
+  const previousUrgentAlertIds = useRef(new Set())
+  const hasAlertBaseline = useRef(false)
  
   const me = useMemo(() => {
     if (authUser?.id) {
@@ -81,6 +94,148 @@ export default function App() {
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(''), 3000)
   }, [])
+
+  useEffect(() => {
+    const urgentAlerts = alerts.filter((alert) => alert.severity === 'critical' || alert.severity === 'warning')
+    const currentIds = new Set(urgentAlerts.map((alert) => alert.id))
+    if (!hasAlertBaseline.current) {
+      hasAlertBaseline.current = true
+      previousUrgentAlertIds.current = currentIds
+      return
+    }
+
+    const newAlerts = urgentAlerts.filter((alert) => !previousUrgentAlertIds.current.has(alert.id))
+    previousUrgentAlertIds.current = currentIds
+    if (newAlerts.length === 0) return
+
+    const alert = newAlerts.find((item) => item.severity === 'critical') || newAlerts[0]
+    const label = alert.severity === 'critical' ? 'Critical' : 'Warning'
+    notify(`${label}: ${alert.title} — ${alert.projectName}`)
+  }, [alerts, notify])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function syncProjects() {
+      try {
+        const remoteProjects = await fetchProjects()
+        if (cancelled) return
+
+        let cachedProjects = makeSeedProjects()
+        try {
+          const stored = JSON.parse(window.localStorage.getItem('dict.projects') || 'null')
+          if (Array.isArray(stored)) cachedProjects = stored
+        } catch (error) {
+          console.warn('Could not read cached projects for Supabase sync:', error)
+        }
+
+        const remoteIds = new Set(remoteProjects.map((project) => String(project.id)))
+        const projectsNeedingSync = cachedProjects.filter(
+          (project) => !remoteIds.has(String(project.id)) || project.syncPending
+        )
+        const syncedLocalProjects = await Promise.all(
+          projectsNeedingSync.map((project) => upsertProject(project))
+        )
+        if (!cancelled) {
+          const syncedIds = new Set(syncedLocalProjects.map((project) => String(project.id)))
+          setProjects([
+            ...remoteProjects.filter((project) => !syncedIds.has(String(project.id))),
+            ...syncedLocalProjects,
+          ])
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Project sync with Supabase failed:', error)
+          notify(`Supabase project sync failed: ${error.message}`)
+        }
+      }
+    }
+
+    syncProjects()
+    return () => {
+      cancelled = true
+    }
+  }, [setProjects, notify])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function syncUsers() {
+      try {
+        const remoteUsers = await fetchAppUsers()
+        if (cancelled) return
+
+        let cachedUsers = []
+        try {
+          const stored = JSON.parse(window.localStorage.getItem('dict.users') || '[]')
+          if (Array.isArray(stored)) cachedUsers = stored
+        } catch (error) {
+          console.warn('Could not read cached users for Supabase sync:', error)
+        }
+        const pendingUsers = cachedUsers.filter((user) => user.syncPending)
+        const syncedPendingUsers = await Promise.all(
+          pendingUsers.map((user) => upsertAppUser(user))
+        )
+        if (cancelled) return
+
+        setUsers((currentUsers) => {
+          const localById = new Map(
+            [...currentUsers, ...syncedPendingUsers].map((user) => [String(user.id), user])
+          )
+          const synchronizedById = new Map(remoteUsers.map((user) => [String(user.id), {
+            ...localById.get(String(user.id)),
+            ...user,
+            password: localById.get(String(user.id))?.password || '',
+            syncPending: false,
+          }]))
+          for (const user of syncedPendingUsers) {
+            synchronizedById.set(String(user.id), { ...user, syncPending: false })
+          }
+          const localOnlyUsers = currentUsers.filter((user) =>
+            !synchronizedById.has(String(user.id))
+          )
+          return [...synchronizedById.values(), ...localOnlyUsers]
+        })
+      } catch (error) {
+        if (!cancelled) {
+          console.error('User sync with Supabase failed:', error)
+          notify(`Supabase user sync failed: ${error.message}`)
+        }
+      }
+    }
+
+    syncUsers()
+    return () => {
+      cancelled = true
+    }
+  }, [setUsers, notify])
+
+  useEffect(() => {
+    if (page !== 'map') return undefined
+
+    let cancelled = false
+    fetchMapRecords()
+      .then((records) => {
+        if (cancelled) return
+        setInfrastructure(records.infrastructure)
+        setActivities(records.activities)
+        if (records.errors.length) {
+          const message = `Supabase map data sync failed: ${records.errors.join('; ')}`
+          console.error(message)
+          notify(message)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error('Map data sync with Supabase failed:', error)
+          notify(`Supabase map data sync failed: ${error.message}`)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [page, notify])
  
   const handleRegisterUser = useCallback(
     (newUser) => {
@@ -158,37 +313,89 @@ export default function App() {
     [setAuthUser, setUserId, users]
   )
  
-  const saveProject = (data, options = {}) => {
-    setProjects((list) => {
-      if (options.isNew) {
-        const next = list.reduce(
-          (max, p) => Math.max(max, Number(String(p.id || '').replace(/\D/g, '')) || 0),
-          0,
-        ) + 1
-        return [
-          ...list,
-          { ...data, id: data.id || `P-${String(next).padStart(3, '0')}` },
-        ]
-      }
-      return list.map((project) => (project.id === data.id ? data : project))
-    })
-    notify('Project saved')
+  const saveProject = async (data, options = {}) => {
+    const next = projects.reduce(
+      (max, project) => Math.max(max, Number(String(project.id || '').replace(/\D/g, '')) || 0),
+      0,
+    ) + 1
+    const savedProject = options.isNew
+      ? { ...data, id: data.id || `P-${String(next).padStart(3, '0')}`, syncPending: true }
+      : { ...data, syncPending: true }
+    setProjects((list) => options.isNew
+      ? [...list, savedProject]
+      : list.map((project) => (project.id === savedProject.id ? savedProject : project)))
+    try {
+      const syncedProject = await upsertProject(savedProject)
+      setProjects((list) => list.map((project) => (
+        project.id === syncedProject.id ? syncedProject : project
+      )))
+      notify('Project saved to Supabase')
+    } catch (error) {
+      console.error('Supabase project save failed:', error)
+      notify(`Project saved locally only: ${error.message}`)
+    }
   }
  
-  const deleteProject = (id) => {
+  const deleteProject = async (id) => {
+    const deletedProject = projects.find((project) => String(project.id) === String(id))
     setProjects((list) => list.filter((p) => p.id !== id))
-    notify('Project deleted')
+    try {
+      await removeProjectFromSupabase(id)
+      notify('Project deleted from Supabase')
+    } catch (error) {
+      console.error('Supabase project delete failed:', error)
+      if (deletedProject) setProjects((list) => [...list, deletedProject])
+      notify(`Could not delete project from Supabase: ${error.message}`)
+    }
   }
  
-  const saveUser = (data) => {
-    if (data.id) setUsers((list) => list.map((u) => (u.id === data.id ? data : u)))
-    else setUsers((list) => [...list, { ...data, id: `u-${Date.now()}` }])
-    notify('User saved')
+  const saveUser = async (data) => {
+    const savedUser = {
+      ...data,
+      id: data.id || `u-${Date.now()}`,
+      username: data.username.trim(),
+      name: data.name.trim(),
+      email: data.email.trim(),
+      role: data.role || 'user',
+      office: data.office?.trim() || '',
+      active: data.active !== false,
+      syncPending: true,
+    }
+
+    setUsers((list) => {
+      const exists = list.some((user) => String(user.id) === String(savedUser.id))
+      return exists
+        ? list.map((user) => (
+          String(user.id) === String(savedUser.id) ? { ...user, ...savedUser } : user
+        ))
+        : [...list, savedUser]
+    })
+
+    try {
+      const syncedUser = await upsertAppUser(savedUser)
+      setUsers((list) => list.map((user) => (
+        String(user.id) === String(syncedUser.id)
+          ? { ...user, ...syncedUser, syncPending: false }
+          : user
+      )))
+      notify('User saved to Supabase')
+    } catch (error) {
+      console.error('Supabase user save failed:', error)
+      notify(`Could not save user to Supabase: ${error.message}`)
+    }
   }
  
-  const deleteUser = (id) => {
+  const deleteUser = async (id) => {
+    const deletedUser = users.find((user) => String(user.id) === String(id))
     setUsers((list) => list.filter((u) => u.id !== id))
-    notify('User deleted')
+    try {
+      await removeAppUser(id)
+      notify('User deleted from Supabase')
+    } catch (error) {
+      console.error('Supabase user delete failed:', error)
+      if (deletedUser) setUsers((list) => [...list, deletedUser])
+      notify(`Could not delete user from Supabase: ${error.message}`)
+    }
   }
  
   const resetData = () => {
@@ -249,6 +456,8 @@ export default function App() {
       content = (
         <MapView
           projects={projects}
+          infrastructure={infrastructure}
+          activities={activities}
           alerts={alerts}
           selectedId={selectedMuni}
           onSelect={setSelectedMuni}

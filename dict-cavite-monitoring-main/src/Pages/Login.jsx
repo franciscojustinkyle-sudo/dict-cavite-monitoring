@@ -2,7 +2,11 @@
  
 import { useState, useCallback } from "react";
 import dictLogo from "../assets/dictlogo.png";
-import { fetchProfile, supabase } from "../lib/supabase.js";
+import {
+  fetchProfile,
+  supabase,
+  supabaseConfigurationError,
+} from "../lib/supabase.js";
 import "./Login.css";
  
 const DEFAULT_USERS = [
@@ -135,7 +139,7 @@ export default function Login({
     }
 
     if (!supabase) {
-      setError("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
+      setError(supabaseConfigurationError);
       return;
     }
     if (!cleanIdentifier.includes("@")) {
@@ -213,7 +217,7 @@ export default function Login({
     }
  
     if (!supabase) {
-      setError("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
+      setError(supabaseConfigurationError);
       return;
     }
 
