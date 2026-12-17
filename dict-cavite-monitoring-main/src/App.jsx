@@ -24,7 +24,7 @@ import {
 } from './lib/supabase.js'
 import 'leaflet/dist/leaflet.css'
  
-const PAGE_IDS = NAV.map((n) => n.id)
+const PAGE_IDS = [...NAV.map((n) => n.id), 'notifications']
 const readHash = () => {
   const h = window.location.hash.replace('#', '')
   return PAGE_IDS.includes(h) ? h : 'dashboard'
@@ -364,10 +364,11 @@ export default function App() {
       setProjects((list) => list.map((project) => (
         project.id === syncedProject.id ? syncedProject : project
       )))
-      notify('Project saved to Supabase')
+      return true
     } catch (error) {
       console.error('Supabase project save failed:', error)
       notify(`Project saved locally only: ${error.message}`)
+      return false
     }
   }
  
@@ -560,7 +561,6 @@ export default function App() {
         items={navItems}
         page={view}
         onNavigate={(id) => go(id)}
-        unread={unread}
         onLogout={handleLogout}
       />
  

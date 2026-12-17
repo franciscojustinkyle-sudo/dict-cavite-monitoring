@@ -230,6 +230,7 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
   const [muni, setMuni] = useState(initialMuni)
   const [sort, setSort] = useState('end')
   const [editing, setEditing] = useState(null)
+  const [savedProjectName, setSavedProjectName] = useState('')
  
   useEffect(() => {
     setMuni(initialMuni)
@@ -266,7 +267,7 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
     setMuni('')
   }
  
-  const handleSaveProject = (data) => {
+  const handleSaveProject = async (data) => {
     if (!onSave) {
       setEditing(null)
       return
@@ -284,8 +285,9 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
       spent: Number(data?.spent ?? baseProject.spent ?? 0),
     }
  
-    onSave(payload, { isNew: isCreating })
+    const saved = await onSave(payload, { isNew: isCreating })
     setEditing(null)
+    if (saved) setSavedProjectName(payload.name)
   }
  
   return (
@@ -458,6 +460,20 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
             onCancel={() => setEditing(null)}
             onSubmit={handleSaveProject}
           />
+        </Modal>
+      )}
+      {savedProjectName && (
+        <Modal title="Project saved" onClose={() => setSavedProjectName('')}>
+          <p>{savedProjectName} has been saved successfully.</p>
+          <div className="form__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => setSavedProjectName('')}
+            >
+              Close
+            </button>
+          </div>
         </Modal>
       )}
     </>

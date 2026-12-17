@@ -7,11 +7,10 @@ export const NAV = [
   { id: 'projects', label: 'Projects', icon: 'projects' },
   { id: 'map', label: 'Map', icon: 'map' },
   { id: 'reports', label: 'Reports', icon: 'reports' },
-  { id: 'notifications', label: 'Alerts', icon: 'bell' },
   { id: 'users', label: 'Users', icon: 'users', perm: 'users' },
 ]
 
-export default function Sidebar({ items, page, onNavigate, unread, onLogout }) {
+export default function Sidebar({ items, page, onNavigate, onLogout }) {
   const [expanded, setExpanded] = useState(false)
 
   const navigate = (id) => {
@@ -62,9 +61,6 @@ export default function Sidebar({ items, page, onNavigate, unread, onLogout }) {
                 >
                   <Icon name={item.icon} />
                   <span>{item.label}</span>
-                  {item.id === 'notifications' && unread > 0 && (
-                    <span className="count" aria-label={`${unread} unread`}>{unread}</span>
-                  )}
                 </button>
               </li>
             ))}
