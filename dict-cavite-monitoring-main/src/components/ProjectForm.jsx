@@ -5,6 +5,7 @@ import { EmptyState, PageHeader, ProgressBar, StatusBadge } from './ui.jsx'
 import { CATEGORIES, STATUSES, can } from '../lib/rules.js'
 import { daysFromToday, fmtDate, peso } from '../lib/format.js'
 import { MUNICIPALITIES, muniName } from '../data/municipalities.js'
+import ProjectLocationPicker from './ProjectLocationPicker.jsx'
 
 export function ProjectForm({ project, restricted = false, onCancel, onSubmit }) {
   const [form, setForm] = useState(() => ({
@@ -28,7 +29,18 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
   const [error, setError] = useState('')
 
   const update = (field) => (event) => {
-    setForm((current) => ({ ...current, [field]: event.target.value }))
+    const value = event.target.value
+    setForm((current) => field === 'municipalityId'
+      ? { ...current, municipalityId: value, location: '', latitude: '', longitude: '' }
+      : { ...current, [field]: value })
+  }
+
+  const setProjectCoordinates = (latitude, longitude) => {
+    setForm((current) => ({
+      ...current,
+      latitude: latitude.toFixed(6),
+      longitude: longitude.toFixed(6),
+    }))
   }
 
   const submit = (event) => {
@@ -124,12 +136,12 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
           </label>
         </div>
         <label className="field">
-          <span className="field__label">Project location</span>
+          <span className="field__label">Barangay / project location</span>
           <input
             value={form.location}
             onChange={update('location')}
             disabled={restricted}
-            placeholder="Address or site name"
+            placeholder="Barangay, address, or site name"
           />
         </label>
         <div className="form__row">
@@ -157,6 +169,21 @@ export function ProjectForm({ project, restricted = false, onCancel, onSubmit })
               disabled={restricted}
             />
           </label>
+        </div>
+        <div className="project-location-picker">
+          <div>
+            <p className="field__label">Pin the project site</p>
+            <p className="small muted">
+              Click the map at the project’s barangay or site. Enter the barangay name above.
+            </p>
+          </div>
+          <ProjectLocationPicker
+            municipalityId={form.municipalityId}
+            latitude={form.latitude}
+            longitude={form.longitude}
+            disabled={restricted}
+            onChange={setProjectCoordinates}
+          />
         </div>
         <div className="form__row">
           <label className="field">
