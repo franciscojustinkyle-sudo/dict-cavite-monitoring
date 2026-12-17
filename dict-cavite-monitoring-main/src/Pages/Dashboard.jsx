@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import CaviteMap from '../components/CaviteMap.jsx'
 import { PageHeader, SeverityTag, StatusBadge } from '../components/ui.jsx'
 import { STATUSES, summarize } from '../lib/rules.js'
-import { daysFromToday, fmtDate, pesoShort, statusKey } from '../lib/format.js'
+import { daysFromToday, fmtDate, fmtDateTime, pesoShort, statusKey } from '../lib/format.js'
 import { muniName } from '../data/municipalities.js'
 
 function Figure({ value, label, note, tone }) {
@@ -76,6 +76,9 @@ export default function Dashboard({ projects, alerts, go, onPickMuni }) {
                   <div>
                     <strong>{a.projectName}</strong>
                     <span>{a.title}. {a.detail}</span>
+                    <time dateTime={new Date(a.createdAt).toISOString()}>
+                      {fmtDateTime(a.createdAt)}
+                    </time>
                   </div>
                 </li>
               ))}

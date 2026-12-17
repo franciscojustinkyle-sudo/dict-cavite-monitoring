@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Modal from '../components/Modal.jsx'
-import Project from './Project.jsx'
+import ProjectForm from '../components/ProjectForm.jsx'
 import { EmptyState, PageHeader, ProgressBar, StatusBadge } from '../components/ui.jsx'
 import { CATEGORIES, STATUSES, can } from '../lib/rules.js'
 import { daysFromToday, fmtDate, peso } from '../lib/format.js'
@@ -260,7 +260,7 @@ export default function Projects({ projects = [], me, initialMuni = '', onSave, 
           title={editing === 'new' ? 'New project' : canEdit ? 'Edit project' : 'Update progress'}
           onClose={() => setEditing(null)}
         >
-          <Project
+          <ProjectForm
             project={editing === 'new' ? null : editing}
             restricted={editing !== 'new' && !canEdit}
             onCancel={() => setEditing(null)}

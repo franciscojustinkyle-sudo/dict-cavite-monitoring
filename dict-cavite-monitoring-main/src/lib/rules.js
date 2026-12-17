@@ -63,8 +63,6 @@ export function summarize(projects) {
   }
 }
 
-const RANK = { critical: 0, warning: 1, info: 2 }
-
 function dateValue(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const timestamp = Date.parse(`${value}T00:00:00Z`)
@@ -188,7 +186,23 @@ export function buildAlerts(projects) {
       })
     }
   }
-  return out.sort((a, b) => RANK[a.severity] - RANK[b.severity])
+  return out
+}
+
+export function orderAlertsByCreatedAt(alerts, createdAtById) {
+  const now = Date.now()
+  return alerts
+    .map((alert) => {
+      const timestamp = Number(createdAtById?.[alert.id])
+      const timestampIsValid = Number.isFinite(timestamp) &&
+        timestamp > 0 &&
+        Number.isFinite(new Date(timestamp).getTime())
+      return {
+        ...alert,
+        createdAt: timestampIsValid ? timestamp : now,
+      }
+    })
+    .sort((a, b) => b.createdAt - a.createdAt || String(a.id).localeCompare(String(b.id)))
 }
 
 export function projectsToCSV(rows, muniName) {

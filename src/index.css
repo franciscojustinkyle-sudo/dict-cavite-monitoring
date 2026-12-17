@@ -326,6 +326,34 @@ input[type='checkbox'] { width: 18px; min-height: 18px; accent-color: var(--blue
 .empty p { margin: 6px 0 14px; color: var(--muted); }
 
 .map-wrap { display: grid; gap: 12px; }
+.leaflet-cavite-map {
+  width: 100%;
+  height: clamp(420px, 64vh, 620px);
+  min-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sky);
+  z-index: 0;
+}
+.map-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.map-toolbar input, .map-toolbar select { min-height: 38px; }
+.map-toolbar input { flex: 1 1 180px; }
+.map-toolbar select { flex: 1 1 150px; }
+.leaflet-record-marker span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 7px rgba(0, 33, 102, .38);
+}
+.leaflet-record-popup { display: grid; gap: 5px; }
+.leaflet-record-popup strong { color: var(--navy); }
+.leaflet-record-popup span { color: var(--muted); font-size: 12px; }
+.leaflet-record-popup p { margin: 2px 0 0; }
+.legend__dot--project { background: #1854e6; }
+.legend__dot--infrastructure { background: #157a4c; }
+.legend__dot--activity { background: #c47f00; }
 .map {
   display: block; width: 100%; max-height: 640px; height: auto;
   background: var(--sky); border-radius: var(--radius-sm); border: 1px solid var(--line);

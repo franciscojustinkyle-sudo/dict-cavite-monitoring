@@ -41,6 +41,19 @@ export const fmtDate = (iso) =>
       })
     : '—'
 
+export const fmtDateTime = (timestamp) => {
+  const date = new Date(timestamp)
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString('en-PH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : 'Date unavailable'
+}
+
 export const statusKey = (s) =>
   String(s ?? '')
     .trim()

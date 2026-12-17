@@ -261,6 +261,7 @@ input[type='checkbox'] { width: 18px; min-height: 18px; accent-color: var(--blue
 .alert-list li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
 .alert-list strong { display: block; font-size: 14.5px; }
 .alert-list span:not(.sev) { display: block; font-size: 13.5px; color: var(--muted); }
+.alert-list time { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 
 .sev {
   display: inline-block; padding: 2px 9px; border-radius: 4px;
@@ -456,6 +457,7 @@ input[type='checkbox'] { width: 18px; min-height: 18px; accent-color: var(--blue
 .notice.is-read { background: #f9fbfe; }
 .notice.is-read .notice__body { opacity: 0.65; }
 .notice__body strong { font-size: 15px; }
+.notice__date { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .notice__body p { margin-top: 2px; font-size: 14px; color: var(--muted); }
 .notice__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 

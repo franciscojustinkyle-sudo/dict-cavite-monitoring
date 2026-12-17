@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import { EmptyState, PageHeader, SeverityTag } from '../components/ui.jsx'
+import { fmtDateTime } from '../lib/format.js'
 
 export default function Notifications({ alerts, read, onToggle, onReadAll, onOpenProject }) {
   const [filter, setFilter] = useState('all')
@@ -38,6 +39,9 @@ export default function Notifications({ alerts, read, onToggle, onReadAll, onOpe
                 <SeverityTag severity={a.severity} />
                 <div className="notice__body">
                   <strong>{a.title}: {a.projectName}</strong>
+                  <time className="notice__date" dateTime={new Date(a.createdAt).toISOString()}>
+                    Received {fmtDateTime(a.createdAt)}
+                  </time>
                   <p>{a.detail}</p>
                 </div>
                 <div className="notice__actions">

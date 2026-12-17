@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useLocalStorage from './hooks/useLocalStorage.js'
 import { makeSeedProjects, makeSeedUsers } from './data/seed.js'
-import { buildAlerts, can } from './lib/rules.js'
+import { buildAlerts, can, orderAlertsByCreatedAt } from './lib/rules.js'
 import Sidebar, { NAV } from './components/SideBar.jsx'
 import Topbar from './components/TopBar.jsx'
 import Login from './Pages/Login.jsx'
@@ -11,6 +11,7 @@ import MapView from './Pages/MapView.jsx'
 import Reports from './Pages/Reports.jsx'
 import Notifications from './Pages/Notifications.jsx'
 import Users from './Pages/Users.jsx'
+import { fmtDateTime } from './lib/format.js'
 import {
   fetchAppUsers,
   fetchMapRecords,
@@ -35,6 +36,7 @@ export default function App() {
   const [userId, setUserId] = useLocalStorage('dict.userId', 'u-1')
   const [authUser, setAuthUser] = useLocalStorage('dict.authUser', null)
   const [read, setRead] = useLocalStorage('dict.readAlerts', [])
+  const [alertCreatedAt, setAlertCreatedAt] = useLocalStorage('dict.alertCreatedAt', {})
   const [infrastructure, setInfrastructure] = useState([])
   const [activities, setActivities] = useState([])
  
@@ -58,8 +60,41 @@ export default function App() {
     )
   }, [authUser, users, userId])
  
-  const alerts = useMemo(() => buildAlerts(projects, users), [projects, users])
+  const activeAlerts = useMemo(() => buildAlerts(projects, users), [projects, users])
+  const alerts = useMemo(
+    () => orderAlertsByCreatedAt(activeAlerts, alertCreatedAt),
+    [activeAlerts, alertCreatedAt],
+  )
   const unread = alerts.filter((a) => !read.includes(a.id)).length
+
+  useEffect(() => {
+    setAlertCreatedAt((current) => {
+      const previous = current && typeof current === 'object' && !Array.isArray(current)
+        ? current
+        : {}
+      const next = Object.fromEntries(alerts.map((alert) => {
+        const previousTimestamp = Number(previous[alert.id])
+        const previousTimestampIsValid = Number.isFinite(previousTimestamp) &&
+          previousTimestamp > 0 &&
+          Number.isFinite(new Date(previousTimestamp).getTime())
+        return [
+          alert.id,
+          previousTimestampIsValid
+            ? previousTimestamp
+            : alert.createdAt,
+        ]
+      }))
+      const previousIds = Object.keys(previous)
+      const nextIds = Object.keys(next)
+      if (
+        previousIds.length === nextIds.length &&
+        nextIds.every((id) => Number(previous[id]) === next[id])
+      ) {
+        return current
+      }
+      return next
+    })
+  }, [alerts, setAlertCreatedAt])
 
   useEffect(() => {
     const activeAlertIds = new Set(alerts.map((alert) => alert.id))
@@ -110,7 +145,7 @@ export default function App() {
 
     const alert = newAlerts.find((item) => item.severity === 'critical') || newAlerts[0]
     const label = alert.severity === 'critical' ? 'Critical' : 'Warning'
-    notify(`${label}: ${alert.title} — ${alert.projectName}`)
+    notify(`${label}: ${alert.title} — ${alert.projectName} (${fmtDateTime(alert.createdAt)})`)
   }, [alerts, notify])
 
   useEffect(() => {

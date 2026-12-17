@@ -5,7 +5,7 @@ import { PageHeader, ProgressBar, StatusBadge } from '../components/ui.jsx'
 import { MUNICIPALITIES, PROVINCE, getMuni } from '../data/municipalities.js'
 import { num, peso } from '../lib/format.js'
 
-export default function MapView({ projects, alerts, selectedId, onSelect, onOpenProjects }) {
+export default function MapView({ projects, infrastructure = [], activities = [], alerts, selectedId, onSelect, onOpenProjects }) {
   const m = getMuni(selectedId)
   const list = projects.filter((p) => p.municipalityId === selectedId)
   const alertCount = alerts.filter((a) => list.some((p) => p.id === a.projectId)).length
@@ -16,7 +16,14 @@ export default function MapView({ projects, alerts, selectedId, onSelect, onOpen
 
       <div className="map-page">
         <section className="panel map-page__map" aria-label="Map">
-          <CaviteMap projects={projects} alerts={alerts} selectedId={selectedId} onSelect={onSelect} />
+          <CaviteMap
+            projects={projects}
+            infrastructure={infrastructure}
+            activities={activities}
+            alerts={alerts}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
         </section>
 
         <section className="panel map-page__detail" aria-live="polite">

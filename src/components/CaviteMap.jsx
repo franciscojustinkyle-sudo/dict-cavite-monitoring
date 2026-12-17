@@ -1,378 +1,234 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import 'leaflet/dist/leaflet.css'
+import L from '../lib/leafletConfig.js'
 import { MUNICIPALITIES } from '../data/municipalities.js'
- 
-const BOUNDS = { latMin: 14.0, latMax: 14.5, lngMin: 120.62, lngMax: 121.1 }
-const K = 1400
-const COS = Math.cos((14.3 * Math.PI) / 180)
-const W = (BOUNDS.lngMax - BOUNDS.lngMin) * COS * K
-const H = (BOUNDS.latMax - BOUNDS.latMin) * K
- 
-const MIN_ZOOM = 1
-const MAX_ZOOM = 4
-const ZOOM_STEP = 0.4
- 
-const toXY = (lat, lng) => ({
-  x: (lng - BOUNDS.lngMin) * COS * K,
-  y: (BOUNDS.latMax - lat) * K,
-})
- 
-const radiusOf = (pop) => 5 + Math.sqrt(pop) / 55
- 
-const LATS = [14.1, 14.2, 14.3, 14.4]
-const LNGS = [120.7, 120.8, 120.9, 121.0]
- 
-function clampPan(pan, zoom, width = W, height = H) {
-  if (zoom <= 1) return { x: 0, y: 0 }
-  const maxX = (width * (zoom - 1)) / 2
-  const maxY = (height * (zoom - 1)) / 2
-  return {
-    x: Math.max(-maxX, Math.min(maxX, pan.x)),
-    y: Math.max(-maxY, Math.min(maxY, pan.y)),
-  }
-}
- 
-function labelProps(side, ring) {
-  switch (side) {
-    case 'l':
-      return { x: -(ring + 5), y: 0, anchor: 'end', dy: '0.35em' }
-    case 't':
-      return { x: 0, y: -(ring + 5), anchor: 'middle', dy: '0' }
-    case 'b':
-      return { x: 0, y: ring + 5, anchor: 'middle', dy: '0.8em' }
-    default:
-      return { x: ring + 5, y: 0, anchor: 'start', dy: '0.35em' }
-  }
-}
- 
-function Marker({ m, stat, selected, onSelect }) {
-  const { x, y } = toXY(m.lat, m.lng)
-  const r = radiusOf(m.pop)
-  const ring = r + 5
-  const circ = 2 * Math.PI * ring
-  const label = labelProps(m.side, ring)
-  const summary =
-    stat.count === 0
-      ? 'no projects'
-      : `${stat.count} ${stat.count === 1 ? 'project' : 'projects'}, ${stat.avg}% average progress`
- 
-  const activate = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onSelect(m.id)
-    }
-  }
- 
-  return (
-    <g
-      className={`marker marker--${stat.health} ${selected ? 'is-selected' : ''}`}
-      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}
-      tabIndex={0}
-      role="button"
-      aria-pressed={selected}
-      aria-label={`${m.name}: ${summary}`}
-      onClick={(e) => {
-        e.stopPropagation()
-        onSelect(m.id)
-      }}
-      onKeyDown={activate}
-    >
-      <title>{`${m.name}: ${summary}`}</title>
-      {selected && <circle className="marker__sel" r={ring + 6} />}
-      <circle className="marker__track" r={ring} />
-      {stat.count > 0 && (
-        <circle
-          className="marker__ring"
-          r={ring}
-          strokeDasharray={`${(circ * stat.avg) / 100} ${circ}`}
-          transform="rotate(-90)"
-        />
-      )}
-      <circle className="marker__dot" r={r} />
-      {stat.count > 0 && r >= 10 && (
-        <text className="marker__count" textAnchor="middle" dy="0.35em">
-          {stat.count}
-        </text>
-      )}
-      <text
-        className="marker__label"
-        x={label.x}
-        y={label.y}
-        dy={label.dy}
-        textAnchor={label.anchor}
-      >
-        {m.short}
-      </text>
-    </g>
-  )
-}
- 
-export default function CaviteMap({ projects = [], alerts = [], selectedId, onSelect }) {
-  const [mode, setMode] = useState('vector') // 'vector' | 'live'
-  const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [isDragging, setIsDragging] = useState(false)
- 
-  const svgRef = useRef(null)
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, originX: 0, originY: 0, moved: false })
- 
-  const stats = useMemo(() => {
-    const critical = new Set(
-      alerts.filter((a) => a.severity === 'critical').map((a) => a.projectId)
-    )
-    const out = {}
-    for (const m of MUNICIPALITIES) {
-      const list = projects.filter((p) => p.municipalityId === m.id)
-      const count = list.length
-      const avg = count
-        ? Math.round(list.reduce((t, p) => t + (Number(p.progress) || 0), 0) / count)
-        : 0
-      let health = 'ok'
-      if (count === 0) health = 'none'
-      else if (list.some((p) => critical.has(p.id))) health = 'alert'
-      else if (list.every((p) => p.status === 'Completed')) health = 'done'
-      out[m.id] = { count, avg, health }
-    }
-    return out
-  }, [projects, alerts])
- 
-  const selectedMuni = useMemo(
-    () => MUNICIPALITIES.find((m) => m.id === selectedId) || null,
-    [selectedId]
-  )
- 
 
-  const liveMapUrl = useMemo(() => {
-    const lat = selectedMuni ? selectedMuni.lat : 14.245
-    const lng = selectedMuni ? selectedMuni.lng : 120.878
-    const delta = selectedMuni ? 0.045 : 0.24
-    const bbox = `${(lng - delta).toFixed(4)},${(lat - delta * 0.75).toFixed(4)},${(
-      lng + delta
-    ).toFixed(4)},${(lat + delta * 0.75).toFixed(4)}`
-    return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(
-      bbox
-    )}&layer=mapnik&marker=${lat.toFixed(4)}%2C${lng.toFixed(4)}`
-  }, [selectedMuni])
- 
-  const setZoomLevel = useCallback((nextZoomRaw) => {
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextZoomRaw.toFixed(2))))
-    setZoom(nextZoom)
-    setPan((prev) => clampPan(prev, nextZoom))
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character])
+}
+
+function getCoordinates(project) {
+  if (project.latitude != null && project.longitude != null) {
+    return [Number(project.latitude), Number(project.longitude)]
+  }
+  const municipality = MUNICIPALITIES.find((item) => item.id === project.municipalityId)
+  return municipality ? [municipality.lat, municipality.lng] : null
+}
+
+function markerIcon(type) {
+  const colors = { project: '#1854e6', infrastructure: '#157a4c', activity: '#c47f00' }
+  return L.divIcon({
+    className: 'leaflet-record-marker',
+    html: `<span style="background:${colors[type]}"></span>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  })
+}
+
+export default function CaviteMap({
+  projects = [],
+  infrastructure = [],
+  activities = [],
+  selectedId,
+  onSelect,
+}) {
+  const mapElementRef = useRef(null)
+  const mapRef = useRef(null)
+  const markersRef = useRef([])
+  const userMarkerRef = useRef(null)
+  const [query, setQuery] = useState('')
+  const [recordType, setRecordType] = useState('all')
+  const [projectStatus, setProjectStatus] = useState('')
+  const [infrastructureType, setInfrastructureType] = useState('')
+  const [activityType, setActivityType] = useState('')
+
+  useEffect(() => {
+    if (!mapElementRef.current || mapRef.current) return
+    const map = L.map(mapElementRef.current, {
+      center: [14.2456, 120.8786],
+      zoom: 10,
+      minZoom: 8,
+      maxZoom: 19,
+      scrollWheelZoom: true,
+    })
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map)
+    mapRef.current = map
+    return () => {
+      map.remove()
+      mapRef.current = null
+      markersRef.current = []
+    }
   }, [])
- 
-  const zoomIn = () => setZoomLevel(zoom + ZOOM_STEP)
-  const zoomOut = () => setZoomLevel(zoom - ZOOM_STEP)
-  const resetView = () => {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
-  }
- 
-  const handleWheel = (e) => {
-    e.preventDefault()
-    const direction = e.deltaY < 0 ? ZOOM_STEP * 0.65 : -ZOOM_STEP * 0.65
-    setZoomLevel(zoom + direction)
-  }
- 
-  const handlePointerDown = (e) => {
-    if (zoom <= 1) return
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: pan.x,
-      originY: pan.y,
-      moved: false,
+
+  useEffect(() => {
+    const map = mapRef.current
+    const element = mapElementRef.current
+    if (!map || !element) return
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const records = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    const output = []
+
+    if (recordType === 'all' || recordType === 'projects') {
+      projects
+        .filter((project) => !projectStatus || project.status === projectStatus)
+        .filter((project) => {
+          if (!term) return true
+          const municipality = MUNICIPALITIES.find((item) => item.id === project.municipalityId)?.name || ''
+          return [project.name, project.location, project.description, municipality]
+            .some((value) => String(value || '').toLowerCase().includes(term))
+        })
+        .forEach((project) => {
+          const coordinates = getCoordinates(project)
+          if (coordinates) output.push({ type: 'project', data: project, coordinates })
+        })
     }
-    setIsDragging(true)
-  }
- 
-  const handlePointerMove = (e) => {
-    if (!dragRef.current.active || !svgRef.current) return
-    const rect = svgRef.current.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
- 
-    const dxPx = e.clientX - dragRef.current.startX
-    const dyPx = e.clientY - dragRef.current.startY
-    if (Math.abs(dxPx) > 3 || Math.abs(dyPx) > 3) {
-      dragRef.current.moved = true
+
+    if (recordType === 'all' || recordType === 'infrastructure') {
+      infrastructure
+        .filter((item) => !infrastructureType || item.type === infrastructureType)
+        .filter((item) => !term || [item.name, item.address, item.description, item.type]
+          .some((value) => String(value || '').toLowerCase().includes(term)))
+        .forEach((item) => {
+          if (item.latitude != null && item.longitude != null) {
+            output.push({ type: 'infrastructure', data: item, coordinates: [Number(item.latitude), Number(item.longitude)] })
+          }
+        })
     }
- 
-    const scaleX = W / rect.width
-    const scaleY = H / rect.height
-    const nextPan = clampPan(
-      {
-        x: dragRef.current.originX + dxPx * scaleX,
-        y: dragRef.current.originY + dyPx * scaleY,
-      },
-      zoom
-    )
-    setPan(nextPan)
+
+    if (recordType === 'all' || recordType === 'activities') {
+      activities
+        .filter((item) => !activityType || item.type === activityType)
+        .filter((item) => !term || [item.name, item.venue, item.description, item.type]
+          .some((value) => String(value || '').toLowerCase().includes(term)))
+        .forEach((item) => {
+          if (item.latitude != null && item.longitude != null) {
+            output.push({ type: 'activity', data: item, coordinates: [Number(item.latitude), Number(item.longitude)] })
+          }
+        })
+    }
+    return output
+  }, [projects, infrastructure, activities, query, recordType, projectStatus, infrastructureType, activityType])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    markersRef.current.forEach((marker) => marker.remove())
+    markersRef.current = []
+
+    records.forEach(({ type, data, coordinates }) => {
+      let popup
+      if (type === 'project') {
+        popup = `<div class="leaflet-record-popup">
+          <strong>${escapeHtml(data.name)}</strong>
+          <span>${escapeHtml(data.location || MUNICIPALITIES.find((item) => item.id === data.municipalityId)?.name || 'Cavite')}</span>
+          <b>Status:</b> ${escapeHtml(data.status)}
+          ${data.description ? `<p>${escapeHtml(data.description)}</p>` : ''}
+          ${data.progress != null ? `<small>Progress: ${Number(data.progress) || 0}%</small>` : ''}
+        </div>`
+      } else if (type === 'infrastructure') {
+        popup = `<div class="leaflet-record-popup">
+          <strong>${escapeHtml(data.name)}</strong>
+          <span>${escapeHtml(data.address)}</span>
+          ${data.type ? `<b>Type:</b> ${escapeHtml(data.type)}<br>` : ''}
+          ${data.status ? `<b>Status:</b> ${escapeHtml(data.status)}<br>` : ''}
+          ${data.description ? `<p>${escapeHtml(data.description)}</p>` : ''}
+        </div>`
+      } else {
+        popup = `<div class="leaflet-record-popup">
+          <strong>${escapeHtml(data.name)}</strong>
+          <span>${escapeHtml(data.venue)}</span>
+          ${data.type ? `<b>Type:</b> ${escapeHtml(data.type)}<br>` : ''}
+          ${data.status ? `<b>Status:</b> ${escapeHtml(data.status)}<br>` : ''}
+          ${data.description ? `<p>${escapeHtml(data.description)}</p>` : ''}
+        </div>`
+      }
+
+      const marker = L.marker(coordinates, { icon: markerIcon(type) })
+        .addTo(map)
+        .bindPopup(popup, { minWidth: 220, maxWidth: 300 })
+      if (type === 'project') marker.on('click', () => onSelect?.(data.municipalityId))
+      markersRef.current.push(marker)
+    })
+
+    if (markersRef.current.length > 0) {
+      const bounds = L.featureGroup(markersRef.current).getBounds()
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 })
+    }
+  }, [records, onSelect])
+
+  useEffect(() => {
+    if (!selectedId) return
+    const municipality = MUNICIPALITIES.find((item) => item.id === selectedId)
+    if (municipality) mapRef.current?.flyTo([municipality.lat, municipality.lng], 13, { duration: 0.6 })
+  }, [selectedId])
+
+  const locateUser = () => {
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition((position) => {
+      const map = mapRef.current
+      if (!map) return
+      const coordinates = [position.coords.latitude, position.coords.longitude]
+      if (userMarkerRef.current) userMarkerRef.current.remove()
+      userMarkerRef.current = L.circleMarker(coordinates, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#2f80ed',
+        fillOpacity: 1,
+      }).addTo(map).bindPopup('Your current location')
+      map.flyTo(coordinates, 14)
+    })
   }
- 
-  const handlePointerUp = () => {
-    dragRef.current.active = false
-    setIsDragging(false)
-  }
- 
-  const centerX = W / 2
-  const centerY = H / 2
-  const viewportTransform = `translate(${(centerX + pan.x).toFixed(2)} ${(
-    centerY + pan.y
-  ).toFixed(2)}) scale(${zoom}) translate(${-centerX} ${-centerY})`
- 
+
+  const projectStatuses = [...new Set(projects.map((item) => item.status).filter(Boolean))]
+  const infrastructureTypes = [...new Set(infrastructure.map((item) => item.type).filter(Boolean))]
+  const activityTypes = [...new Set(activities.map((item) => item.type).filter(Boolean))]
+
   return (
     <div className="map-wrap">
-      <div className="map-controls" role="toolbar" aria-label="Map zoom and view controls">
-        <div className="map-controls__group">
-          <button
-            type="button"
-            className={`btn btn--small ${mode === 'vector' ? 'btn--primary' : ''}`}
-            onClick={() => setMode('vector')}
-          >
-            Province Map
-          </button>
-          <button
-            type="button"
-            className={`btn btn--small ${mode === 'live' ? 'btn--primary' : ''}`}
-            onClick={() => setMode('live')}
-          >
-            Live Map (OSM)
-          </button>
-        </div>
- 
-        {mode === 'vector' && (
-          <div className="map-controls__group">
-            <button
-              type="button"
-              className="btn btn--small"
-              onClick={zoomOut}
-              disabled={zoom <= MIN_ZOOM}
-              aria-label="Zoom out"
-              title="Zoom out"
-            >
-              −
-            </button>
-            <span className="map-controls__zoom num">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              className="btn btn--small"
-              onClick={zoomIn}
-              disabled={zoom >= MAX_ZOOM}
-              aria-label="Zoom in"
-              title="Zoom in"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--small"
-              onClick={resetView}
-              disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-            >
-              Reset
-            </button>
-          </div>
-        )}
+      <div className="map-toolbar">
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search name or location" aria-label="Search map records" />
+        <select value={recordType} onChange={(event) => setRecordType(event.target.value)} aria-label="Record type">
+          <option value="all">Show all</option>
+          <option value="projects">Projects only</option>
+          <option value="infrastructure">Infrastructure only</option>
+          <option value="activities">Activities only</option>
+        </select>
+        <select value={projectStatus} onChange={(event) => setProjectStatus(event.target.value)} aria-label="Project status">
+          <option value="">All project statuses</option>
+          {projectStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+        </select>
+        <select value={infrastructureType} onChange={(event) => setInfrastructureType(event.target.value)} aria-label="Infrastructure type">
+          <option value="">All infrastructure types</option>
+          {infrastructureTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+        </select>
+        <select value={activityType} onChange={(event) => setActivityType(event.target.value)} aria-label="Activity type">
+          <option value="">All activity types</option>
+          {activityTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+        </select>
+        <button type="button" className="btn btn--small" onClick={locateUser}>My location</button>
       </div>
- 
-      {mode === 'live' ? (
-        <div className="live-map-box">
-          <iframe
-            title={
-              selectedMuni
-                ? `Live map of ${selectedMuni.name}, Cavite`
-                : 'Live map of Cavite province'
-            }
-            src={liveMapUrl}
-            className="live-map-iframe"
-            loading="lazy"
-          />
-          <div className="live-map-caption small muted">
-            {selectedMuni
-              ? `Centered on ${selectedMuni.name} (${selectedMuni.lat.toFixed(4)}°N, ${selectedMuni.lng.toFixed(4)}°E). Select another municipality on the right or switch back to Province Map.`
-              : 'Showing Cavite province via OpenStreetMap. Select a municipality to focus on its location.'}
-          </div>
-        </div>
-      ) : (
-        <svg
-          ref={svgRef}
-          className={`map ${zoom > 1 ? 'is-zoomed' : ''} ${isDragging ? 'is-dragging' : ''}`}
-          viewBox={`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`}
-          role="group"
-          aria-label="Map of Cavite cities and municipalities"
-          onWheel={handleWheel}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
-        >
-          <g transform={viewportTransform}>
-            <g className="map__grid" aria-hidden="true">
-              {LATS.map((lat) => {
-                const { y } = toXY(lat, BOUNDS.lngMin)
-                return (
-                  <g key={lat}>
-                    <line x1="0" x2={W} y1={y} y2={y} />
-                    <text x="6" y={y - 4}>
-                      {lat.toFixed(1)}°N
-                    </text>
-                  </g>
-                )
-              })}
-              {LNGS.map((lng) => {
-                const { x } = toXY(BOUNDS.latMax, lng)
-                return (
-                  <g key={lng}>
-                    <line x1={x} x2={x} y1="0" y2={H} />
-                    <text x={x + 4} y={H - 6}>
-                      {lng.toFixed(1)}°E
-                    </text>
-                  </g>
-                )
-              })}
-              <text className="map__water" x="40" y="40">
-                Manila Bay
-              </text>
-              <text className="map__water" x={W - 150} y={H - 28}>
-                Taal Lake
-              </text>
-            </g>
- 
-            {MUNICIPALITIES.map((m) => (
-              <Marker
-                key={m.id}
-                m={m}
-                stat={stats[m.id]}
-                selected={selectedId === m.id}
-                onSelect={onSelect}
-              />
-            ))}
-          </g>
-        </svg>
-      )}
- 
+      <div ref={mapElementRef} className="leaflet-cavite-map" aria-label="Leaflet map of Cavite" />
       <ul className="legend" aria-label="Map legend">
-        <li>
-          <i className="legend__dot legend__dot--ok" />
-          On track
-        </li>
-        <li>
-          <i className="legend__dot legend__dot--alert" />
-          Needs attention
-        </li>
-        <li>
-          <i className="legend__dot legend__dot--done" />
-          All completed
-        </li>
-        <li>
-          <i className="legend__dot legend__dot--none" />
-          No projects
-        </li>
-        <li className="legend__note">
-          {mode === 'vector'
-          ? 'Scroll or use + / - to zoom; drag when zoomed in to pan. Ring shows average progress; size shows population'
-          : 'Live street map powered by OpenStreetMap.'}
-        </li>
-        </ul>
-        </div>
-        )
-      }
+        <li><i className="legend__dot legend__dot--project" />Projects</li>
+        <li><i className="legend__dot legend__dot--infrastructure" />Infrastructure</li>
+        <li><i className="legend__dot legend__dot--activity" />Activities</li>
+      </ul>
+    </div>
+  )
+}

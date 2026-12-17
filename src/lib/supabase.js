@@ -22,6 +22,10 @@ export const supabase = isSupabaseConfigured
     end: row.end_date || '',
     lead: row.lead || '',
     notes: row.notes || '',
+    location: row.location || '',
+    description: row.description || row.notes || '',
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
   })
 
   export const toDbProject = (p) => ({
@@ -37,6 +41,10 @@ export const supabase = isSupabaseConfigured
   end_date: p.end || null,
   lead: p.lead || '',
   notes: p.notes || '',
+  location: p.location || '',
+  description: p.description || p.notes || '',
+  latitude: p.latitude != null ? Number(p.latitude) : null,
+  longitude: p.longitude != null ? Number(p.longitude) : null,
   updated_at: new Date().toISOString(),
 })
  
@@ -65,6 +73,38 @@ export async function removeProject(id) {
   if (!supabase) return
   const { error } = await supabase.from('projects').delete().eq('id', id)
   if (error) throw error
+}
+
+export async function fetchMapRecords() {
+  if (!supabase) return { infrastructure: [], activities: [] }
+
+  const [infrastructureResult, activitiesResult] = await Promise.all([
+    supabase.from('infrastructure').select('*'),
+    supabase.from('activities').select('*'),
+  ])
+
+  return {
+    infrastructure: infrastructureResult.error ? [] : (infrastructureResult.data || []).map((row) => ({
+      id: row.id,
+      name: row.name || row.infrastructure_name || '',
+      type: row.type || row.infrastructure_type || '',
+      description: row.description || '',
+      address: row.address || row.location || '',
+      status: row.status || '',
+      latitude: row.latitude != null ? Number(row.latitude) : null,
+      longitude: row.longitude != null ? Number(row.longitude) : null,
+    })),
+    activities: activitiesResult.error ? [] : (activitiesResult.data || []).map((row) => ({
+      id: row.id,
+      name: row.name || row.activity_name || '',
+      type: row.type || row.activity_type || '',
+      venue: row.venue || row.location || '',
+      description: row.description || '',
+      status: row.status || '',
+      latitude: row.latitude != null ? Number(row.latitude) : null,
+      longitude: row.longitude != null ? Number(row.longitude) : null,
+    })),
+  }
 }
  
 export async function fetchUsers() {

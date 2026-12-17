@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addDays } from './format.js'
-import { buildAlerts } from './rules.js'
+import { buildAlerts, orderAlertsByCreatedAt } from './rules.js'
 
 const project = (overrides = {}) => ({
   id: 'test-project',
@@ -51,4 +51,26 @@ test('ignores malformed deadline dates', () => {
   ])
 
   assert.equal(alerts.length, 0)
+})
+
+test('orders newly created alerts above older alerts regardless of severity', () => {
+  const alerts = [
+    { id: 'old-critical', severity: 'critical' },
+    { id: 'new-warning', severity: 'warning' },
+  ]
+
+  const ordered = orderAlertsByCreatedAt(alerts, {
+    'old-critical': 100,
+    'new-warning': 200,
+  })
+
+  assert.deepEqual(ordered.map((alert) => alert.id), ['new-warning', 'old-critical'])
+  assert.equal(ordered[0].createdAt, 200)
+})
+
+test('assigns a received timestamp to alerts without a saved date', () => {
+  const [alert] = orderAlertsByCreatedAt([{ id: 'new-alert' }], {})
+
+  assert.ok(Number.isFinite(alert.createdAt))
+  assert.ok(alert.createdAt > 0)
 })

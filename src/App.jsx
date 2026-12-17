@@ -10,6 +10,8 @@ import {
   fetchUsers,
   upsertUser,
   removeUser,
+  fetchMapRecords,
+  supabase,
 } from './lib/supabase.js'
 import Sidebar, { NAV } from './components/SideBar.jsx'
 import Topbar from './components/TopBar.jsx'
@@ -33,6 +35,8 @@ export default function App() {
   const [userId, setUserId] = useLocalStorage('dict.userId', 'u-1')
   const [authUser, setAuthUser] = useLocalStorage('dict.authUser', null)
   const [read, setRead] = useLocalStorage('dict.readAlerts', [])
+  const [infrastructure, setInfrastructure] = useState([])
+  const [activities, setActivities] = useState([])
 
   const [page, setPage] = useState(readHash)
   const [muniFilter, setMuniFilter] = useState('')
@@ -67,18 +71,36 @@ export default function App() {
 
     async function syncFromSupabase() {
       try {
-        const [remoteProjects, remoteUsers] = await Promise.all([
+        const [remoteProjects, remoteUsers, mapRecords] = await Promise.all([
           fetchProjects(),
           fetchUsers(),
+          fetchMapRecords(),
         ])
         if (cancelled) return
+        setInfrastructure(mapRecords.infrastructure)
+        setActivities(mapRecords.activities)
 
         if (remoteProjects && remoteProjects.length > 0) {
           setProjects(remoteProjects)
         } else {
           const seeded = makeSeedProjects()
-          await Promise.all(seeded.map((p) => upsertProject(p)))
-          if (!cancelled) setProjects(seeded)
+          let cachedProjects = []
+          try {
+            cachedProjects = JSON.parse(window.localStorage.getItem('dict.projects') || '[]')
+          } catch {
+            cachedProjects = []
+          }
+          const combinedProjects = [...seeded]
+          for (const cachedProject of cachedProjects) {
+            if (!combinedProjects.some((project) => project.id === cachedProject.id)) {
+              combinedProjects.push(cachedProject)
+            } else {
+              const index = combinedProjects.findIndex((project) => project.id === cachedProject.id)
+              combinedProjects[index] = { ...combinedProjects[index], ...cachedProject }
+            }
+          }
+          await Promise.all(combinedProjects.map((p) => upsertProject(p)))
+          if (!cancelled) setProjects(combinedProjects)
         }
 
         if (remoteUsers && remoteUsers.length > 0) {
@@ -98,6 +120,43 @@ export default function App() {
       cancelled = true
     }
   }, [setProjects, setUsers])
+
+  useEffect(() => {
+    if (!supabase) return
+
+    let refreshTimer
+    const refreshMapRecords = async () => {
+      clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(async () => {
+        try {
+          const records = await fetchMapRecords()
+          setInfrastructure(records.infrastructure)
+          setActivities(records.activities)
+        } catch (err) {
+          console.error('Failed to refresh map records:', err)
+        }
+      }, 300)
+    }
+
+    const channel = supabase
+      .channel('map-records')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, async () => {
+        try {
+          const remoteProjects = await fetchProjects()
+          if (remoteProjects) setProjects(remoteProjects)
+        } catch (err) {
+          console.error('Failed to refresh project markers:', err)
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'infrastructure' }, refreshMapRecords)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activities' }, refreshMapRecords)
+      .subscribe()
+
+    return () => {
+      clearTimeout(refreshTimer)
+      supabase.removeChannel(channel)
+    }
+  }, [setProjects])
 
   useEffect(() => {
     const onHash = () => setPage(readHash())
@@ -399,6 +458,8 @@ export default function App() {
       content = (
         <MapView
           projects={projects}
+          infrastructure={infrastructure}
+          activities={activities}
           alerts={alerts}
           selectedId={selectedMuni}
           onSelect={setSelectedMuni}
