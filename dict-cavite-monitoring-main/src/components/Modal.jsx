@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
-import Icon from './Icon.jsx'
- 
+import { useEffect, useId, useRef } from "react";
+import Icon from "./Icon.jsx";
+
 export default function Modal({
   title,
   subtitle,
@@ -9,42 +9,41 @@ export default function Modal({
   footer,
   wide = false,
   closeOnBackdrop = true,
-  bodyClassName = '',
+  bodyClassName = "",
 }) {
-  const ref = useRef(null)
-  const titleId = useId()
-  const descId = useId()
- 
+  const ref = useRef(null);
+  const titleId = useId();
+  const descId = useId();
+
   useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
- 
+    const dialog = ref.current;
+    if (!dialog) return;
+
     if (!dialog.open) {
-      dialog.showModal()
+      dialog.showModal();
     }
- 
-   
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
- 
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     return () => {
-      document.body.style.overflow = prevOverflow
-      if (dialog.open) dialog.close()
-    }
-  }, [])
- 
+      document.body.style.overflow = prevOverflow;
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
   const handleBackdropClick = (e) => {
-    if (!closeOnBackdrop) return
-   
+    if (!closeOnBackdrop) return;
+
     if (e.target === ref.current) {
-      onClose?.()
+      onClose?.();
     }
-  }
- 
+  };
+
   return (
     <dialog
       ref={ref}
-      className={`modal ${wide ? 'modal--wide' : ''}`}
+      className={`modal ${wide ? "modal--wide" : ""}`}
       aria-labelledby={titleId}
       aria-describedby={subtitle ? descId : undefined}
       onCancel={onClose}
@@ -60,7 +59,7 @@ export default function Modal({
               </p>
             )}
           </div>
- 
+
           <button
             type="button"
             className="icon-btn modal__close"
@@ -70,11 +69,11 @@ export default function Modal({
             <Icon name="close" size={18} />
           </button>
         </div>
- 
+
         <div className={`modal__body ${bodyClassName}`.trim()}>{children}</div>
- 
+
         {footer && <div className="modal__foot">{footer}</div>}
       </div>
     </dialog>
-  )
+  );
 }

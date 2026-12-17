@@ -1,56 +1,60 @@
-import { useMemo, useState } from 'react'
-import Icon from '../components/Icon.jsx'
-import { PageHeader } from '../components/ui.jsx'
-import { can, projectsToCSV, downloadFile } from '../lib/rules.js'
-import { muniName } from '../data/municipalities.js'
-import { fmtDate, statusKey, toISO } from '../lib/format.js'
-import './Reports.css'
+import { useMemo, useState } from "react";
+import Icon from "../components/Icon.jsx";
+import { PageHeader } from "../components/ui.jsx";
+import { can, projectsToCSV, downloadFile } from "../lib/rules.js";
+import { muniName } from "../data/municipalities.js";
+import { fmtDate, statusKey, toISO } from "../lib/format.js";
+import "./Reports.css";
 
 const STATUS_LABELS = {
-  planning: 'Planning',
-  ongoing: 'Ongoing',
-  completed: 'Completed',
-  delayed: 'Delayed',
-  'on-hold': 'On Hold',
-}
+  planning: "Planning",
+  ongoing: "Ongoing",
+  completed: "Completed",
+  delayed: "Delayed",
+  "on-hold": "On Hold",
+};
 
 const formatMoney = (amount) => {
-  const num = Number(amount) || 0
-  return `₱${num.toLocaleString('en-PH', {
+  const num = Number(amount) || 0;
+  return `₱${num.toLocaleString("en-PH", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  })}`
-}
+  })}`;
+};
 
 const getProgress = (p) => {
-  const val = Number(p?.progress ?? p?.completion ?? 0)
-  return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 0
-}
+  const val = Number(p?.progress ?? p?.completion ?? 0);
+  return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 0;
+};
 
 const getBudget = (p) => {
-  const val = Number(p?.budget ?? p?.allocation ?? 0)
-  return Number.isFinite(val) ? val : 0
-}
+  const val = Number(p?.budget ?? p?.allocation ?? 0);
+  return Number.isFinite(val) ? val : 0;
+};
 
 const getSpent = (p) => {
-  const val = Number(p?.spent ?? p?.disbursed ?? 0)
-  return Number.isFinite(val) ? val : 0
-}
+  const val = Number(p?.spent ?? p?.disbursed ?? 0);
+  return Number.isFinite(val) ? val : 0;
+};
 
 const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[character])
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character],
+  );
 
 function getProjectMunicipality(project) {
-  const id = project.municipalityId || project.muniId || project.municipality
-  if (!id) return ''
-  const name = muniName(id)
-  return name === 'Unknown' ? id : name
+  const id = project.municipalityId || project.muniId || project.municipality;
+  if (!id) return "";
+  const name = muniName(id);
+  return name === "Unknown" ? id : name;
 }
 
 function buildPrintableReport({
@@ -61,27 +65,31 @@ function buildPrintableReport({
   generatedAt,
 }) {
   const money = (amount) =>
-    Number(amount || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })
-  const rows = projects.map((project) => {
-    const projectStatusKey = statusKey(project.status || 'Planning')
-    return `<tr>
-      <td>${escapeHtml(project.id || '')}</td>
-      <td>${escapeHtml(project.name || project.title || 'Untitled Project')}</td>
+    Number(amount || 0).toLocaleString("en-PH", { maximumFractionDigits: 2 });
+  const rows = projects
+    .map((project) => {
+      const projectStatusKey = statusKey(project.status || "Planning");
+      return `<tr>
+      <td>${escapeHtml(project.id || "")}</td>
+      <td>${escapeHtml(project.name || project.title || "Untitled Project")}</td>
       <td>${escapeHtml(getProjectMunicipality(project))}</td>
-      <td>${escapeHtml(project.category || '')}</td>
-      <td>${escapeHtml(STATUS_LABELS[projectStatusKey] || project.status || 'Planning')}</td>
+      <td>${escapeHtml(project.category || "")}</td>
+      <td>${escapeHtml(STATUS_LABELS[projectStatusKey] || project.status || "Planning")}</td>
       <td class="numeric">${getProgress(project)}%</td>
       <td class="numeric">${money(getBudget(project))}</td>
       <td class="numeric">${money(getSpent(project))}</td>
       <td>${escapeHtml(fmtDate(project.start))}</td>
       <td>${escapeHtml(fmtDate(project.end))}</td>
-      <td>${escapeHtml(project.lead || '')}</td>
-      <td>${escapeHtml(project.notes || '')}</td>
-    </tr>`
-  }).join('')
+      <td>${escapeHtml(project.lead || "")}</td>
+      <td>${escapeHtml(project.notes || "")}</td>
+    </tr>`;
+    })
+    .join("");
 
-  const municipalityLabel = municipality === 'all' ? 'All Cavite LGUs' : muniName(municipality)
-  const statusLabel = status === 'all' ? 'All statuses' : STATUS_LABELS[status] || status
+  const municipalityLabel =
+    municipality === "all" ? "All Cavite LGUs" : muniName(municipality);
+  const statusLabel =
+    status === "all" ? "All statuses" : STATUS_LABELS[status] || status;
 
   return `<!doctype html>
     <html lang="en">
@@ -143,66 +151,77 @@ function buildPrintableReport({
           <tbody>${rows}</tbody>
         </table>
       </body>
-    </html>`
+    </html>`;
 }
 
-export default function Reports({ projects = [], alerts = [], me, onExported }) {
-  const allowed = me?.role ? can(me.role, 'export') : false
+export default function Reports({
+  projects = [],
+  alerts = [],
+  me,
+  onExported,
+}) {
+  const allowed = me?.role ? can(me.role, "export") : false;
 
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [muniFilter, setMuniFilter] = useState('all')
-  const [lastExportedAt, setLastExportedAt] = useState(null)
-  const [exportError, setExportError] = useState('')
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [muniFilter, setMuniFilter] = useState("all");
+  const [lastExportedAt, setLastExportedAt] = useState(null);
+  const [exportError, setExportError] = useState("");
 
   const municipalities = useMemo(() => {
-    const map = new Map()
+    const map = new Map();
     for (const p of projects) {
-      const id = p.municipalityId || p.muniId || p.municipality || ''
-      if (!id) continue
-      const label = muniName(id) || id
-      if (!map.has(id)) map.set(id, label)
+      const id = p.municipalityId || p.muniId || p.municipality || "";
+      if (!id) continue;
+      const label = muniName(id) || id;
+      if (!map.has(id)) map.set(id, label);
     }
-    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
-  }, [projects])
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [projects]);
 
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
-      const pStatus = statusKey(p.status || 'planning')
-      const pMuni = p.municipalityId || p.muniId || p.municipality || ''
-      if (statusFilter !== 'all' && pStatus !== statusFilter) return false
-      if (muniFilter !== 'all' && pMuni !== muniFilter) return false
-      return true
-    })
-  }, [projects, statusFilter, muniFilter])
+      const pStatus = statusKey(p.status || "planning");
+      const pMuni = p.municipalityId || p.muniId || p.municipality || "";
+      if (statusFilter !== "all" && pStatus !== statusFilter) return false;
+      if (muniFilter !== "all" && pMuni !== muniFilter) return false;
+      return true;
+    });
+  }, [projects, statusFilter, muniFilter]);
 
   const filteredAlerts = useMemo(() => {
-    const projectIds = new Set(filteredProjects.map((project) => project.id))
-    return alerts.filter((alert) => projectIds.has(alert.projectId))
-  }, [alerts, filteredProjects])
+    const projectIds = new Set(filteredProjects.map((project) => project.id));
+    return alerts.filter((alert) => projectIds.has(alert.projectId));
+  }, [alerts, filteredProjects]);
 
   const summary = useMemo(() => {
-    const totalBudget = filteredProjects.reduce((sum, p) => sum + getBudget(p), 0)
-    const totalSpent = filteredProjects.reduce((sum, p) => sum + getSpent(p), 0)
+    const totalBudget = filteredProjects.reduce(
+      (sum, p) => sum + getBudget(p),
+      0,
+    );
+    const totalSpent = filteredProjects.reduce(
+      (sum, p) => sum + getSpent(p),
+      0,
+    );
     const avgProgress =
       filteredProjects.length > 0
         ? Math.round(
             filteredProjects.reduce((sum, p) => sum + getProgress(p), 0) /
-              filteredProjects.length
+              filteredProjects.length,
           )
-        : 0
+        : 0;
 
     const byStatus = {
       planning: 0,
       ongoing: 0,
       completed: 0,
       delayed: 0,
-      'on-hold': 0,
-    }
+      "on-hold": 0,
+    };
 
     for (const p of filteredProjects) {
-      const key = statusKey(p.status || 'planning')
-      if (key in byStatus) byStatus[key] += 1
-      else byStatus.planning += 1
+      const key = statusKey(p.status || "planning");
+      if (key in byStatus) byStatus[key] += 1;
+      else byStatus.planning += 1;
     }
 
     return {
@@ -212,75 +231,79 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
       totalSpent,
       avgProgress,
       byStatus,
-    }
-  }, [filteredProjects, filteredAlerts])
+    };
+  }, [filteredProjects, filteredAlerts]);
 
   const handleExportCsv = () => {
-    if (!allowed || filteredProjects.length === 0) return
+    if (!allowed || filteredProjects.length === 0) return;
 
-    setExportError('')
-    const dateStamp = toISO(new Date())
+    setExportError("");
+    const dateStamp = toISO(new Date());
     const fileSegment = (value) =>
-      String(value).trim().replace(/[<>:"/\\|?*]/g, '-').replace(/\s+/g, '-')
-    const scopePart = muniFilter !== 'all' ? `-${fileSegment(muniFilter)}` : ''
-    const statusPart = statusFilter !== 'all' ? `-${fileSegment(statusFilter)}` : ''
-    const filename = `dict-cavite-projects${scopePart}${statusPart}-${dateStamp}.csv`
+      String(value)
+        .trim()
+        .replace(/[<>:"/\\|?*]/g, "-")
+        .replace(/\s+/g, "-");
+    const scopePart = muniFilter !== "all" ? `-${fileSegment(muniFilter)}` : "";
+    const statusPart =
+      statusFilter !== "all" ? `-${fileSegment(statusFilter)}` : "";
+    const filename = `dict-cavite-projects${scopePart}${statusPart}-${dateStamp}.csv`;
 
     downloadFile(
       filename,
       projectsToCSV(filteredProjects, muniName),
-      'text/csv;charset=utf-8'
-    )
+      "text/csv;charset=utf-8",
+    );
 
-    setLastExportedAt(new Date())
-    onExported?.()
-  }
+    setLastExportedAt(new Date());
+    onExported?.();
+  };
 
   const handlePrintReport = () => {
-    if (!allowed || filteredProjects.length === 0) return
+    if (!allowed || filteredProjects.length === 0) return;
 
-    setExportError('')
-    const dateStamp = toISO(new Date())
-    const printWindow = window.open('', '_blank')
+    setExportError("");
+    const dateStamp = toISO(new Date());
+    const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      setExportError('Allow pop-ups to open the print-ready PDF report.')
-      return
+      setExportError("Allow pop-ups to open the print-ready PDF report.");
+      return;
     }
 
     try {
-      printWindow.document.open()
+      printWindow.document.open();
       printWindow.document.write(
         buildPrintableReport({
           projects: filteredProjects,
           municipality: muniFilter,
           status: statusFilter,
           summary,
-          generatedAt: new Date().toLocaleDateString('en-PH', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
+          generatedAt: new Date().toLocaleDateString("en-PH", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
           }),
-        })
-      )
-      printWindow.document.close()
-      printWindow.document.title = `project-report-${dateStamp}`
-      printWindow.onafterprint = () => printWindow.close()
+        }),
+      );
+      printWindow.document.close();
+      printWindow.document.title = `project-report-${dateStamp}`;
+      printWindow.onafterprint = () => printWindow.close();
       printWindow.requestAnimationFrame(() => {
-        printWindow.focus()
-        printWindow.print()
-      })
+        printWindow.focus();
+        printWindow.print();
+      });
     } catch (error) {
-      printWindow.close()
-      setExportError(`Could not prepare the PDF report: ${error.message}`)
+      printWindow.close();
+      setExportError(`Could not prepare the PDF report: ${error.message}`);
     }
-  }
+  };
 
   const clearFilters = () => {
-    setStatusFilter('all')
-    setMuniFilter('all')
-  }
+    setStatusFilter("all");
+    setMuniFilter("all");
+  };
 
-  const hasFilters = statusFilter !== 'all' || muniFilter !== 'all'
+  const hasFilters = statusFilter !== "all" || muniFilter !== "all";
 
   return (
     <>
@@ -355,19 +378,28 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
 
       {!allowed && (
         <div className="report-notice" role="status">
-          Your current role (<strong>{me?.role || 'Guest'}</strong>) does not have
-          permission to export reports. Contact the administrator if you need
-          to report access.
+          Your current role (<strong>{me?.role || "Guest"}</strong>) does not
+          have permission to export reports. Contact the administrator if you
+          need to report access.
         </div>
       )}
-      {exportError && <p className="report-notice" role="alert">{exportError}</p>}
+      {exportError && (
+        <p className="report-notice" role="alert">
+          {exportError}
+        </p>
+      )}
 
-      <section className="figures figures--report" aria-label="Report summary metrics">
+      <section
+        className="figures figures--report"
+        aria-label="Report summary metrics"
+      >
         <div className="figure">
           <span className="figure__value">{summary.count}</span>
           <span className="figure__label">Projects in Report</span>
           <span className="figure__note">
-            {hasFilters ? `Filtered from ${projects.length} total` : 'All tracked projects'}
+            {hasFilters
+              ? `Filtered from ${projects.length} total`
+              : "All tracked projects"}
           </span>
         </div>
 
@@ -378,21 +410,27 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
         </div>
 
         <div className="figure">
-          <span className="figure__value">{formatMoney(summary.totalSpent)}</span>
+          <span className="figure__value">
+            {formatMoney(summary.totalSpent)}
+          </span>
           <span className="figure__label">Disbursed / Spent</span>
-          <span className="figure__note">of {formatMoney(summary.totalBudget)} allocated</span>
+          <span className="figure__note">
+            of {formatMoney(summary.totalBudget)} allocated
+          </span>
         </div>
 
-        <div className={`figure ${summary.alertCount > 0 ? 'figure--alert' : ''}`}>
+        <div
+          className={`figure ${summary.alertCount > 0 ? "figure--alert" : ""}`}
+        >
           <span className="figure__value">{summary.alertCount}</span>
           <span className="figure__label">Active Alerts</span>
           <span className="figure__note">
             {lastExportedAt
               ? `Last CSV: ${lastExportedAt.toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
+                  hour: "2-digit",
+                  minute: "2-digit",
                 })}`
-              : 'Ready for export'}
+              : "Ready for export"}
           </span>
         </div>
       </section>
@@ -401,7 +439,7 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
         <div className="panel__head">
           <h2>Status Breakdown</h2>
           <span className="muted small">
-            {muniFilter === 'all' ? 'Province of Cavite' : muniName(muniFilter)}
+            {muniFilter === "all" ? "Province of Cavite" : muniName(muniFilter)}
           </span>
         </div>
 
@@ -419,15 +457,18 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
         <div className="panel__head panel__head--pad">
           <h2>Project Report Preview</h2>
           <span className="muted small">
-            Showing {filteredProjects.length}{' '}
-            {filteredProjects.length === 1 ? 'record' : 'records'}
+            Showing {filteredProjects.length}{" "}
+            {filteredProjects.length === 1 ? "record" : "records"}
           </span>
         </div>
 
         {filteredProjects.length === 0 ? (
           <div className="empty">
             <strong>No matching projects</strong>
-            <p>Adjust or clear the municipality and status filters to view records.</p>
+            <p>
+              Adjust or clear the municipality and status filters to view
+              records.
+            </p>
             {hasFilters && (
               <button
                 type="button"
@@ -452,21 +493,23 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
               </thead>
               <tbody>
                 {filteredProjects.map((p) => {
-                  const projectStatusKey = statusKey(p.status || 'planning')
-                  const progress = getProgress(p)
-                  const budget = getBudget(p)
-                  const locId = p.municipalityId || p.muniId || p.municipality
+                  const projectStatusKey = statusKey(p.status || "planning");
+                  const progress = getProgress(p);
+                  const budget = getBudget(p);
+                  const locId = p.municipalityId || p.muniId || p.municipality;
 
                   return (
                     <tr key={p.id || p.name}>
                       <td className="table__name">
-                        {p.name || p.title || 'Untitled Project'}
+                        {p.name || p.title || "Untitled Project"}
                         {p.id && <small className="muted">{p.id}</small>}
                       </td>
-                      <td>{locId ? muniName(locId) || locId : '—'}</td>
+                      <td>{locId ? muniName(locId) || locId : "—"}</td>
                       <td>
                         <span className={`badge badge--${projectStatusKey}`}>
-                          {STATUS_LABELS[projectStatusKey] || p.status || 'Planning'}
+                          {STATUS_LABELS[projectStatusKey] ||
+                            p.status ||
+                            "Planning"}
                         </span>
                       </td>
                       <td className="right">
@@ -479,7 +522,7 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
                       </td>
                       <td className="right num">{formatMoney(budget)}</td>
                     </tr>
-                  )
+                  );
                 })}
               </tbody>
             </table>
@@ -487,5 +530,5 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
         )}
       </section>
     </>
-  )
+  );
 }

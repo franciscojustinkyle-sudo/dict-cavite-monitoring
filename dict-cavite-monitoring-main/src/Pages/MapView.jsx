@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
-import CaviteMap from '../components/CaviteMap.jsx'
-import { MUNICIPALITIES } from '../data/municipalities.js'
-import { PageHeader, StatusBadge } from '../components/ui.jsx'
-import { pesoShort } from '../lib/format.js'
+import { useMemo } from "react";
+import CaviteMap from "../components/CaviteMap.jsx";
+import { MUNICIPALITIES } from "../data/municipalities.js";
+import { PageHeader, StatusBadge } from "../components/ui.jsx";
+import { pesoShort } from "../lib/format.js";
 
 export default function MapView({
   projects = [],
@@ -15,32 +15,41 @@ export default function MapView({
 }) {
   const selectedMuni = useMemo(
     () => MUNICIPALITIES.find((m) => m.id === selectedId) || null,
-    [selectedId]
-  )
+    [selectedId],
+  );
 
   const selectedProjects = useMemo(
     () => projects.filter((project) => project.municipalityId === selectedId),
-    [projects, selectedId]
-  )
+    [projects, selectedId],
+  );
 
   const selectedAlerts = useMemo(
-    () => alerts.filter((alert) =>
-      selectedProjects.some((project) => project.id === alert.projectId)
-    ),
-    [alerts, selectedProjects]
-  )
+    () =>
+      alerts.filter((alert) =>
+        selectedProjects.some((project) => project.id === alert.projectId),
+      ),
+    [alerts, selectedProjects],
+  );
 
   const totals = useMemo(() => {
-    if (!selectedProjects.length) return { budget: 0, spent: 0, progress: 0 }
+    if (!selectedProjects.length) return { budget: 0, spent: 0, progress: 0 };
     return {
-      budget: selectedProjects.reduce((sum, project) => sum + (Number(project.budget) || 0), 0),
-      spent: selectedProjects.reduce((sum, project) => sum + (Number(project.spent) || 0), 0),
-      progress: Math.round(
-        selectedProjects.reduce((sum, project) => sum + (Number(project.progress) || 0), 0)
-          / selectedProjects.length
+      budget: selectedProjects.reduce(
+        (sum, project) => sum + (Number(project.budget) || 0),
+        0,
       ),
-    }
-  }, [selectedProjects])
+      spent: selectedProjects.reduce(
+        (sum, project) => sum + (Number(project.spent) || 0),
+        0,
+      ),
+      progress: Math.round(
+        selectedProjects.reduce(
+          (sum, project) => sum + (Number(project.progress) || 0),
+          0,
+        ) / selectedProjects.length,
+      ),
+    };
+  }, [selectedProjects]);
 
   return (
     <>
@@ -69,7 +78,7 @@ export default function MapView({
               </label>
               <select
                 id="municipality-select"
-                value={selectedId || ''}
+                value={selectedId || ""}
                 onChange={(event) => onSelect(event.target.value || null)}
               >
                 <option value="">All Cavite</option>
@@ -92,12 +101,30 @@ export default function MapView({
               </div>
 
               <dl className="facts">
-                <div><dt>Projects</dt><dd>{selectedProjects.length}</dd></div>
-                <div><dt>Population</dt><dd>{selectedMuni.pop.toLocaleString()}</dd></div>
-                <div><dt>Average progress</dt><dd>{totals.progress}%</dd></div>
-                <div><dt>Budget</dt><dd>{pesoShort(totals.budget)}</dd></div>
-                <div><dt>Spent</dt><dd>{pesoShort(totals.spent)}</dd></div>
-                <div><dt>Alerts</dt><dd>{selectedAlerts.length}</dd></div>
+                <div>
+                  <dt>Projects</dt>
+                  <dd>{selectedProjects.length}</dd>
+                </div>
+                <div>
+                  <dt>Population</dt>
+                  <dd>{selectedMuni.pop.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Average progress</dt>
+                  <dd>{totals.progress}%</dd>
+                </div>
+                <div>
+                  <dt>Budget</dt>
+                  <dd>{pesoShort(totals.budget)}</dd>
+                </div>
+                <div>
+                  <dt>Spent</dt>
+                  <dd>{pesoShort(totals.spent)}</dd>
+                </div>
+                <div>
+                  <dt>Alerts</dt>
+                  <dd>{selectedAlerts.length}</dd>
+                </div>
               </dl>
 
               <h3>Projects</h3>
@@ -131,15 +158,26 @@ export default function MapView({
             <div className="panel detail">
               <h2>Cavite Province</h2>
               <dl className="facts">
-                <div><dt>Municipalities and cities</dt><dd>{MUNICIPALITIES.length}</dd></div>
-                <div><dt>Projects</dt><dd>{projects.length}</dd></div>
-                <div><dt>Alerts</dt><dd>{alerts.length}</dd></div>
+                <div>
+                  <dt>Municipalities and cities</dt>
+                  <dd>{MUNICIPALITIES.length}</dd>
+                </div>
+                <div>
+                  <dt>Projects</dt>
+                  <dd>{projects.length}</dd>
+                </div>
+                <div>
+                  <dt>Alerts</dt>
+                  <dd>{alerts.length}</dd>
+                </div>
               </dl>
-              <p className="muted">Choose a location on the map or from the list above.</p>
+              <p className="muted">
+                Choose a location on the map or from the list above.
+              </p>
             </div>
           )}
         </aside>
       </div>
     </>
-  )
+  );
 }
