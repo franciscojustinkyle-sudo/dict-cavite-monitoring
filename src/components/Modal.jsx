@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
-import Icon from './Icon.jsx'
- 
+import { useEffect, useId } from "react";
+import Icon from "./Icon.jsx";
+
 export default function Modal({
   title,
   subtitle,
@@ -10,70 +10,66 @@ export default function Modal({
   wide = false,
   closeOnBackdrop = true,
 }) {
-  const ref = useRef(null)
-  const titleId = useId()
-  const descId = useId()
- 
+  const titleId = useId();
+  const descId = useId();
+
   useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
- 
-    if (!dialog.open) {
-      dialog.showModal()
-    }
- 
-   
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
- 
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    document.addEventListener("keydown", onKeyDown);
+
     return () => {
-      document.body.style.overflow = prevOverflow
-      if (dialog.open) dialog.close()
-    }
-  }, [])
- 
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+
   const handleBackdropClick = (e) => {
-    if (!closeOnBackdrop) return
-   
-    if (e.target === ref.current) {
-      onClose?.()
+    if (!closeOnBackdrop) return;
+    if (e.target === e.currentTarget) {
+      onClose?.();
     }
-  }
- 
+  };
+
   return (
-    <dialog
-      ref={ref}
-      className={`modal ${wide ? 'modal--wide' : ''}`}
-      aria-labelledby={titleId}
-      aria-describedby={subtitle ? descId : undefined}
-      onClose={onClose}
-      onClick={handleBackdropClick}
-    >
-      <div className="modal__surface">
-        <div className="modal__head">
-          <div className="modal__titles">
-            <h2 id={titleId}>{title}</h2>
-            {subtitle && (
-              <p id={descId} className="modal__subtitle">
-                {subtitle}
-              </p>
-            )}
+    <div className="modal-backdrop" onClick={handleBackdropClick}>
+      <div
+        className={`modal ${wide ? "modal--wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={subtitle ? descId : undefined}
+      >
+        <div className="modal__surface">
+          <div className="modal__head">
+            <div className="modal__titles">
+              <h2 id={titleId}>{title}</h2>
+              {subtitle && (
+                <p id={descId} className="modal__subtitle">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="icon-btn modal__close"
+              onClick={onClose}
+              aria-label="Close modal"
+            >
+              <Icon name="close" size={18} />
+            </button>
           </div>
- 
-          <button
-            type="button"
-            className="icon-btn modal__close"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            <Icon name="close" size={18} />
-          </button>
+
+          <div className="modal__body">{children}</div>
+
+          {footer && <div className="modal__foot">{footer}</div>}
         </div>
- 
-        <div className="modal__body">{children}</div>
- 
-        {footer && <div className="modal__foot">{footer}</div>}
       </div>
-    </dialog>
-  )
+    </div>
+  );
 }

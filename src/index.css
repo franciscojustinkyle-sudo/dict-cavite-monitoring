@@ -266,6 +266,19 @@ h3 {
   color: #8da9d8;
 }
 
+.sidebar__bottom {
+  margin-top: auto;
+  display: grid;
+  gap: 10px;
+}
+.nav-link--signout {
+  color: #ffd1d6;
+}
+.nav-link--signout:hover {
+  background: rgba(217, 27, 36, 0.18);
+  color: #ffffff;
+}
+
 .scrim {
   display: none;
 }
@@ -1332,24 +1345,32 @@ input[type="checkbox"] {
   color: var(--navy);
 }
 
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 33, 102, 0.55);
+  animation: fadeIn 0.15s var(--ease);
+}
 .modal {
   width: min(560px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
-  padding: 0;
-  border: 0;
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 60px rgba(0, 40, 120, 0.35);
+  animation: pop 0.18s var(--ease);
 }
 .modal--wide {
   width: min(760px, calc(100vw - 24px));
 }
-.modal::backdrop {
-  background: rgba(0, 33, 102, 0.55);
-}
-.modal[open] {
-  animation: pop 0.18s var(--ease);
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes pop {
   from {

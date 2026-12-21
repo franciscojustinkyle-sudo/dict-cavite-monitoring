@@ -1,31 +1,31 @@
-import {createClient} from '@supabase/supabase-js'
+import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
-  : null
+  : null;
 
-  export const fromDbProject = (row) => ({
-    id: row.id,
-    name: row.name,
-    category: row.category,
-    municipalityId: row.municipality_id,
-    status: row.status,
-    progress: Number(row.progress) || 0,
-    budget: Number(row.budget) || 0,
-    spent: Number(row.spent) || 0,
-    start: row.start_date || '',
-    end: row.end_date || '',
-    lead: row.lead || '',
-    notes: row.notes || '',
-  })
+export const fromDbProject = (row) => ({
+  id: row.id,
+  name: row.name,
+  category: row.category,
+  municipalityId: row.municipality_id,
+  status: row.status,
+  progress: Number(row.progress) || 0,
+  budget: Number(row.budget) || 0,
+  spent: Number(row.spent) || 0,
+  start: row.start_date || "",
+  end: row.end_date || "",
+  lead: row.lead || "",
+  notes: row.notes || "",
+});
 
-  export const toDbProject = (p) => ({
-     id: p.id,
+export const toDbProject = (p) => ({
+  id: p.id,
   name: p.name,
   category: p.category,
   municipality_id: p.municipalityId,
@@ -35,71 +35,93 @@ export const supabase = isSupabaseConfigured
   spent: Number(p.spent) || 0,
   start_date: p.start || null,
   end_date: p.end || null,
-  lead: p.lead || '',
-  notes: p.notes || '',
+  lead: p.lead || "",
+  notes: p.notes || "",
   updated_at: new Date().toISOString(),
-})
- 
+});
+
 export async function fetchProjects() {
-  if (!supabase) return null
+  if (!supabase) return null;
   const { data, error } = await supabase
-    .from('projects')
-    .select('*')
-    .order('id', { ascending: true })
-  if (error) throw error
-  return data.map(fromDbProject)
+    .from("projects")
+    .select("*")
+    .order("id", { ascending: true });
+  if (error) throw error;
+  return data.map(fromDbProject);
 }
- 
+
 export async function upsertProject(project) {
-  if (!supabase) return project
+  if (!supabase) return project;
   const { data, error } = await supabase
-    .from('projects')
-    .upsert(toDbProject(project), { onConflict: 'id' })
+    .from("projects")
+    .upsert(toDbProject(project), { onConflict: "id" })
     .select()
-    .single()
-  if (error) throw error
-  return fromDbProject(data)
+    .single();
+  if (error) throw error;
+  return fromDbProject(data);
 }
- 
+
 export async function removeProject(id) {
-  if (!supabase) return
-  const { error } = await supabase.from('projects').delete().eq('id', id)
-  if (error) throw error
+  if (!supabase) return;
+  const { error } = await supabase.from("projects").delete().eq("id", id);
+  if (error) throw error;
 }
- 
+
+const fromDbUser = (row) => ({
+  id: row.id,
+  username: row.username,
+  name: row.name,
+  firstName: row.first_name || "",
+  middleName: row.middle_name || "",
+  lastName: row.last_name || "",
+  email: row.email || "",
+  contactNumber: row.contact_number || "",
+  employeeId: row.employee_id || "",
+  position: row.position || "",
+  role: row.role || "user",
+  office: row.office || "",
+  active: row.active !== false,
+});
+
 export async function fetchUsers() {
-  if (!supabase) return null
+  if (!supabase) return null;
   const { data, error } = await supabase
-    .from('app_users')
-    .select('*')
-    .order('id', { ascending: true })
-  if (error) throw error
-  return data
+    .from("app_users")
+    .select("*")
+    .order("id", { ascending: true });
+  if (error) throw error;
+  return data.map(fromDbUser);
 }
- 
+
 export async function upsertUser(user) {
-  if (!supabase) return user
+  if (!supabase) return user;
   const payload = {
     id: user.id,
-    username: user.username || user.email?.split('@')[0] || user.id,
-    password: user.password || 'password123',
+    username: user.username || user.email?.split("@")[0] || user.id,
+    password: user.password || "password123",
     name: user.name,
+    first_name: user.firstName || "",
+    middle_name: user.middleName || "",
+    last_name: user.lastName || "",
     email: user.email || null,
-    role: user.role || 'user',
-    office: user.office || '',
+    contact_number: user.contactNumber || "",
+    employee_id: user.employeeId || "",
+    position: user.position || "",
+    role: user.role || "user",
+    office: user.office || "",
     active: user.active !== false,
-  }
+  };
   const { data, error } = await supabase
-    .from('app_users')
-    .upsert(payload, { onConflict: 'id' })
+    .from("app_users")
+    .upsert(payload, { onConflict: "id" })
     .select()
-    .single()
-  if (error) throw error
-  return data
+    .single();
+  if (error) throw error;
+  return fromDbUser(data);
 }
- 
+
 export async function removeUser(id) {
-  if (!supabase) return
-  const { error } = await supabase.from('app_users').delete().eq('id', id)
-  if (error) throw error
+  if (!supabase) return;
+  const { error } = await supabase.from("app_users").delete().eq("id", id);
+  if (error) throw error;
 }

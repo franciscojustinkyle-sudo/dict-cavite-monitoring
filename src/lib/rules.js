@@ -12,14 +12,19 @@ export const CATEGORIES = [
 ]
 
 export const ROLES = {
+  superadmin: {
+    label: 'Super Admin',
+    blurb: 'Full control: manages admins, staff, projects, and exports.',
+    can: ['create', 'edit', 'delete', 'updateProgress', 'export', 'users', 'manageAdmins'],
+  },
   admin: {
-    label: 'Administrator',
-    blurb: 'Manages Project results, User and Exports',
+    label: 'Admin',
+    blurb: 'Manages project results, users, and exports.',
     can: ['create', 'edit', 'delete', 'updateProgress', 'export', 'users'],
   },
   officer: {
-    label: 'Project Officer',
-    blurb: 'Creates and edits objective projects, updates project progress, and exports reports.',
+    label: 'Staff',
+    blurb: 'Creates and edits assigned projects, updates progress, and exports reports.',
     can: ['create', 'edit', 'updateProgress', 'export'],
   },
 }
