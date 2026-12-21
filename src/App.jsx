@@ -508,6 +508,7 @@ export default function App() {
         <Project
           key={muniFilter}
           projects={visibleProjects}
+          users={users}
           me={me}
           initialMuni={muniFilter}
           onSave={saveProject}

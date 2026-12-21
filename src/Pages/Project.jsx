@@ -53,6 +53,7 @@ function nextProjectId(projects = []) {
 
 export default function Projects({
   projects = [],
+  users = [],
   me,
   initialMuni = "",
   onSave,
