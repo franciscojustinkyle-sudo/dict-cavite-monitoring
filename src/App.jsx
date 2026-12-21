@@ -19,6 +19,7 @@ import Login from './Pages/Login.jsx'
 import Dashboard from './Pages/Dashboard.jsx'
 import Project from './Pages/Project.jsx'
 import MapView from './Pages/MapView.jsx'
+import Analytics from './Pages/Analytics.jsx'
 import Reports from './Pages/Reports.jsx'
 import Notifications from './Pages/Notifications.jsx'
 import Users from './Pages/Users.jsx'
@@ -37,6 +38,10 @@ export default function App() {
   const [read, setRead] = useLocalStorage('dict.readAlerts', [])
   const [infrastructure, setInfrastructure] = useState([])
   const [activities, setActivities] = useState([])
+  const [dataSync, setDataSync] = useState({
+    status: isSupabaseConfigured ? 'loading' : 'local',
+    error: '',
+  })
 
   const [page, setPage] = useState(readHash)
   const [muniFilter, setMuniFilter] = useState('')
@@ -62,7 +67,26 @@ export default function App() {
   }, [authUser, users, userId])
 
   const alerts = useMemo(() => buildAlerts(projects, users), [projects, users])
-  const unread = alerts.filter((a) => !read.includes(a.id)).length
+  const canViewSystemWide = me?.role ? can(me.role, 'export') : false
+  const visibleProjects = useMemo(() => {
+    if (canViewSystemWide) return projects
+    const ownLead = String(me?.name || '').trim().toLowerCase()
+    return ownLead
+      ? projects.filter((project) => String(project.lead || '').trim().toLowerCase() === ownLead)
+      : []
+  }, [canViewSystemWide, me?.name, projects])
+  const visibleProjectIds = useMemo(
+    () => new Set(visibleProjects.map((project) => String(project.id))),
+    [visibleProjects],
+  )
+  const visibleAlerts = useMemo(
+    () => alerts.filter((alert) =>
+      visibleProjectIds.has(String(alert.projectId)) &&
+      (canViewSystemWide || !['Over budget', 'Spending ahead of progress'].includes(alert.title)),
+    ),
+    [alerts, canViewSystemWide, visibleProjectIds],
+  )
+  const unread = visibleAlerts.filter((alert) => !read.includes(alert.id)).length
 
   // Sync projects & users with Supabase on startup
   useEffect(() => {
@@ -71,14 +95,11 @@ export default function App() {
 
     async function syncFromSupabase() {
       try {
-        const [remoteProjects, remoteUsers, mapRecords] = await Promise.all([
+        const [remoteProjects, remoteUsers] = await Promise.all([
           fetchProjects(),
           fetchUsers(),
-          fetchMapRecords(),
         ])
         if (cancelled) return
-        setInfrastructure(mapRecords.infrastructure)
-        setActivities(mapRecords.activities)
 
         if (remoteProjects && remoteProjects.length > 0) {
           setProjects(remoteProjects)
@@ -110,8 +131,30 @@ export default function App() {
           await Promise.all(seededUsers.map((u) => upsertUser(u)))
           if (!cancelled) setUsers(seededUsers)
         }
+
+        try {
+          const mapRecords = await fetchMapRecords()
+          if (cancelled) return
+          setInfrastructure(mapRecords.infrastructure)
+          setActivities(mapRecords.activities)
+          if (mapRecords.errors.length) {
+            const error = mapRecords.errors.join('; ')
+            console.error('Supabase map data sync was partial:', error)
+            setDataSync({ status: 'partial', error })
+          } else {
+            setDataSync({ status: 'connected', error: '' })
+          }
+        } catch (err) {
+          console.error('Supabase map data sync failed:', err)
+          if (!cancelled) {
+            setDataSync({ status: 'partial', error: err.message })
+          }
+        }
       } catch (err) {
         console.error('Supabase sync failed, using local cache:', err)
+        if (!cancelled) {
+          setDataSync({ status: 'error', error: err.message })
+        }
       }
     }
 
@@ -132,8 +175,16 @@ export default function App() {
           const records = await fetchMapRecords()
           setInfrastructure(records.infrastructure)
           setActivities(records.activities)
+          if (records.errors.length) {
+            const error = records.errors.join('; ')
+            console.error('Supabase map data refresh was partial:', error)
+            setDataSync({ status: 'partial', error })
+          } else {
+            setDataSync({ status: 'connected', error: '' })
+          }
         } catch (err) {
           console.error('Failed to refresh map records:', err)
+          setDataSync({ status: 'partial', error: err.message })
         }
       }, 300)
     }
@@ -146,6 +197,16 @@ export default function App() {
           if (remoteProjects) setProjects(remoteProjects)
         } catch (err) {
           console.error('Failed to refresh project markers:', err)
+          setDataSync({ status: 'error', error: err.message })
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_users' }, async () => {
+        try {
+          const remoteUsers = await fetchUsers()
+          if (remoteUsers) setUsers(remoteUsers)
+        } catch (err) {
+          console.error('Failed to refresh analytics user counts:', err)
+          setDataSync({ status: 'partial', error: err.message })
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'infrastructure' }, refreshMapRecords)
@@ -156,7 +217,7 @@ export default function App() {
       clearTimeout(refreshTimer)
       supabase.removeChannel(channel)
     }
-  }, [setProjects])
+  }, [setProjects, setUsers])
 
   useEffect(() => {
     const onHash = () => setPage(readHash())
@@ -411,7 +472,7 @@ export default function App() {
 
   const toggleRead = (id) =>
     setRead((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]))
-  const readAll = () => setRead(alerts.map((a) => a.id))
+  const readAll = () => setRead(visibleAlerts.map((alert) => alert.id))
 
   const pickMuni = (id) => {
     setSelectedMuni(id)
@@ -446,7 +507,7 @@ export default function App() {
       content = (
         <Project
           key={muniFilter}
-          projects={projects}
+          projects={visibleProjects}
           me={me}
           initialMuni={muniFilter}
           onSave={saveProject}
@@ -457,10 +518,10 @@ export default function App() {
     case 'map':
       content = (
         <MapView
-          projects={projects}
-          infrastructure={infrastructure}
-          activities={activities}
-          alerts={alerts}
+          projects={visibleProjects}
+          infrastructure={canViewSystemWide ? infrastructure : []}
+          activities={canViewSystemWide ? activities : []}
+          alerts={visibleAlerts}
           selectedId={selectedMuni}
           onSelect={setSelectedMuni}
           onOpenProjects={(id) => go('projects', id)}
@@ -470,17 +531,33 @@ export default function App() {
     case 'reports':
       content = (
         <Reports
-          projects={projects}
-          alerts={alerts}
+          projects={visibleProjects}
+          alerts={visibleAlerts}
           me={me}
           onExported={() => notify('Report exported')}
+        />
+      )
+      break
+    case 'analytics':
+      content = (
+        <Analytics
+          projects={visibleProjects}
+          alerts={visibleAlerts}
+          infrastructure={infrastructure}
+          activities={activities}
+          users={users}
+          me={me}
+          dataSync={dataSync}
+          onExported={() => notify('Analytics exported')}
+          onOpenProjects={() => go('projects')}
+          onOpenMap={() => go('map')}
         />
       )
       break
     case 'notifications':
       content = (
         <Notifications
-          alerts={alerts}
+          alerts={visibleAlerts}
           read={read}
           onToggle={toggleRead}
           onReadAll={readAll}
@@ -502,10 +579,11 @@ export default function App() {
     default:
       content = (
         <Dashboard
-          projects={projects}
-          alerts={alerts}
+          projects={visibleProjects}
+          alerts={visibleAlerts}
           go={go}
           onPickMuni={pickMuni}
+          me={me}
         />
       )
   }

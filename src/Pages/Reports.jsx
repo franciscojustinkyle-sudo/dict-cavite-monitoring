@@ -38,6 +38,7 @@ const getSpent = (p) => {
 
 export default function Reports({ projects = [], alerts = [], me, onExported }) {
   const allowed = me?.role ? can(me.role, 'export') : false
+  const canViewFinancials = allowed
 
   const [statusFilter, setStatusFilter] = useState('all')
   const [muniFilter, setMuniFilter] = useState('all')
@@ -232,9 +233,11 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
         </div>
 
         <div className="figure">
-          <span className="figure__value">{formatMoney(summary.totalSpent)}</span>
-          <span className="figure__label">Disbursed / Spent</span>
-          <span className="figure__note">of {formatMoney(summary.totalBudget)} allocated</span>
+          <span className="figure__value">{canViewFinancials ? formatMoney(summary.totalSpent) : 'Restricted'}</span>
+          <span className="figure__label">{canViewFinancials ? 'Disbursed / Spent' : 'Financial summary'}</span>
+          <span className="figure__note">
+            {canViewFinancials ? `of ${formatMoney(summary.totalBudget)} allocated` : 'Requires operational permission'}
+          </span>
         </div>
 
         <div className={`figure ${summary.alertCount > 0 ? 'figure--alert' : ''}`}>
@@ -301,7 +304,7 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
                   <th>Municipality</th>
                   <th>Status</th>
                   <th className="right">Progress</th>
-                  <th className="right">Budget</th>
+                  {canViewFinancials && <th className="right">Budget</th>}
                 </tr>
               </thead>
               <tbody>
@@ -331,7 +334,7 @@ export default function Reports({ projects = [], alerts = [], me, onExported }) 
                           <span className="progress__num">{progress}%</span>
                         </div>
                       </td>
-                      <td className="right num">{formatMoney(budget)}</td>
+                      {canViewFinancials && <td className="right num">{formatMoney(budget)}</td>}
                     </tr>
                   )
                 })}

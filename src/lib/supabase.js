@@ -26,6 +26,8 @@ export const supabase = isSupabaseConfigured
     description: row.description || row.notes || '',
     latitude: row.latitude != null ? Number(row.latitude) : null,
     longitude: row.longitude != null ? Number(row.longitude) : null,
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
   })
 
   export const toDbProject = (p) => ({
@@ -76,12 +78,17 @@ export async function removeProject(id) {
 }
 
 export async function fetchMapRecords() {
-  if (!supabase) return { infrastructure: [], activities: [] }
+  if (!supabase) return { infrastructure: [], activities: [], errors: [] }
 
   const [infrastructureResult, activitiesResult] = await Promise.all([
     supabase.from('infrastructure').select('*'),
     supabase.from('activities').select('*'),
   ])
+
+  const errors = [
+    infrastructureResult.error && `Infrastructure: ${infrastructureResult.error.message}`,
+    activitiesResult.error && `Activities: ${activitiesResult.error.message}`,
+  ].filter(Boolean)
 
   return {
     infrastructure: infrastructureResult.error ? [] : (infrastructureResult.data || []).map((row) => ({
@@ -93,6 +100,8 @@ export async function fetchMapRecords() {
       status: row.status || '',
       latitude: row.latitude != null ? Number(row.latitude) : null,
       longitude: row.longitude != null ? Number(row.longitude) : null,
+      createdAt: row.created_at || null,
+      updatedAt: row.updated_at || null,
     })),
     activities: activitiesResult.error ? [] : (activitiesResult.data || []).map((row) => ({
       id: row.id,
@@ -103,7 +112,10 @@ export async function fetchMapRecords() {
       status: row.status || '',
       latitude: row.latitude != null ? Number(row.latitude) : null,
       longitude: row.longitude != null ? Number(row.longitude) : null,
+      createdAt: row.created_at || null,
+      updatedAt: row.updated_at || null,
     })),
+    errors,
   }
 }
  
