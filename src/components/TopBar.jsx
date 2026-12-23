@@ -1,10 +1,10 @@
 //DEC 1 Accomplish
- 
+
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon.jsx'
 import { ROLES, can } from '../lib/rules.js'
 import './Topbar.css'
- 
+
 export default function Topbar({
   me,
   users = [],
@@ -18,23 +18,23 @@ export default function Topbar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
- 
+
   const openMobileNav = onMenu || Menu
   const canManageUsers = me?.role && can(me.role, 'users')
- 
+
   useEffect(() => {
     if (!menuOpen) return
- 
+
     const handleOutsideClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false)
       }
     }
- 
+
     const handleEscape = (e) => {
       if (e.key === 'Escape') setMenuOpen(false)
     }
- 
+
     document.addEventListener('mousedown', handleOutsideClick)
     document.addEventListener('keydown', handleEscape)
     return () => {
@@ -42,16 +42,32 @@ export default function Topbar({
       document.removeEventListener('keydown', handleEscape)
     }
   }, [menuOpen])
- 
+
   const goTo = (pageId) => {
     setMenuOpen(false)
     if (onNavigate) onNavigate(pageId)
     else window.location.hash = pageId
   }
- 
+
   return (
-    <div className="topbar">
-      <div className="topbar-menu-wrap" ref={menuRef}>
+    <div
+      className="topbar"
+      style={{
+        background: 'rgba(241, 244, 249, 0.92)',
+        backdropFilter: 'blur(8px)',
+        borderBottom: '1px solid var(--line)',
+        padding: '10px 32px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '14px',
+        zIndex: 20,
+      }}
+    >
+      <div
+        className="topbar-menu-wrap"
+        ref={menuRef}
+        style={{ display: 'none' }}
+      >
         <button
           type="button"
           className="icon-btn topbar_menu topbar__menu-btn"
@@ -62,16 +78,39 @@ export default function Topbar({
         >
           <Icon name="menu" size={22} />
         </button>
- 
+
         {menuOpen && (
-          <div className="topbar-dropdown" role="menu">
-            <div className="topbar-dropdown__user">
+          <div
+            className="topbar-dropdown"
+            role="menu"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--line)',
+              borderRadius: 'var(--radius)',
+              padding: '12px',
+              minWidth: '200px',
+              boxShadow: '0 8px 24px rgba(0, 40, 120, 0.2)',
+            }}
+          >
+            <div
+              className="topbar-dropdown__user"
+              style={{
+                textAlign: 'center',
+                marginBottom: '12px',
+                paddingBottom: '12px',
+                borderBottom: '1px solid var(--line)',
+              }}
+            >
               <strong>{me?.name || me?.username}</strong>
-              <span>{ROLES[me?.role]?.label || me?.role || 'User'}</span>
+              <span
+                style={{ color: 'var(--muted)', fontSize: '12px' }}
+              >
+                {ROLES[me?.role]?.label || me?.role || 'User'}
+              </span>
             </div>
- 
+
             <div className="topbar-dropdown__divider" role="separator" />
- 
+
             {openMobileNav && (
               <button
                 type="button"
@@ -85,7 +124,7 @@ export default function Topbar({
                 Navigation Menu
               </button>
             )}
- 
+
             {canManageUsers && (
               <button
                 type="button"
@@ -96,7 +135,7 @@ export default function Topbar({
                 Users &amp; Role Settings
               </button>
             )}
- 
+
             <button
               type="button"
               role="menuitem"
@@ -105,7 +144,7 @@ export default function Topbar({
             >
               Reports &amp; Export
             </button>
- 
+
             <button
               type="button"
               role="menuitem"
@@ -123,9 +162,9 @@ export default function Topbar({
                 </span>
               )}
             </button>
- 
+
             <div className="topbar-dropdown__divider" role="separator" />
- 
+
             <button
               type="button"
               role="menuitem"
@@ -140,9 +179,9 @@ export default function Topbar({
           </div>
         )}
       </div>
- 
+
       <div className="topbar__spacer topbar_space" />
- 
+
       <label className="switcher">
         <span>Signed in as</span>
         <select
@@ -158,7 +197,7 @@ export default function Topbar({
             ))}
         </select>
       </label>
- 
+
       <button
         type="button"
         className="icon-btn bell"

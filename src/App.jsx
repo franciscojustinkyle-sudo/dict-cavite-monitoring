@@ -23,6 +23,7 @@ import Analytics from './Pages/Analytics.jsx'
 import Reports from './Pages/Reports.jsx'
 import Notifications from './Pages/Notifications.jsx'
 import Users from './Pages/Users.jsx'
+import Profile from './Pages/Profile.jsx'
 
 const PAGE_IDS = NAV.map((n) => n.id)
 const readHash = () => {
@@ -326,8 +327,8 @@ export default function App() {
 
       setAuthUser(finalUser)
       if (finalUser.id) setUserId(finalUser.id)
-      setPage('dashboard')
-      window.location.hash = 'dashboard'
+      setPage('profile')
+      window.location.hash = 'profile'
       notify(`Welcome${finalUser.name ? `, ${finalUser.name}` : ''}`)
     },
     [notify, setAuthUser, setUserId, setUsers]
@@ -577,16 +578,26 @@ export default function App() {
         />
       )
       break
-    default:
+    case 'profile':
       content = (
-        <Dashboard
-          projects={visibleProjects}
-          alerts={visibleAlerts}
-          go={go}
-          onPickMuni={pickMuni}
+        <Profile
           me={me}
+          users={users}
+          onLogout={handleLogout}
+          onNavigate={go}
         />
       )
+      break
+  default:
+    content = (
+      <Dashboard
+        projects={visibleProjects}
+        alerts={visibleAlerts}
+        go={go}
+        onPickMuni={pickMuni}
+        me={me}
+      />
+    )
   }
 
   return (

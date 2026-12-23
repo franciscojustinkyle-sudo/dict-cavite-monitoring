@@ -3,6 +3,7 @@ import dictLogo from '../assets/dictlogo.png'
 
 export const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  
   { id: 'projects', label: 'Projects', icon: 'projects' },
   { id: 'map', label: 'Map', icon: 'map' },
   { id: 'analytics', label: 'Analytics & Reports', icon: 'analytics' },
@@ -11,7 +12,11 @@ export const NAV = [
 
 export default function Sidebar({ items, page, onNavigate, open, onLogout }) {
   return (
-    <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
+    <aside
+      className={`sidebar ${open ? 'is-open' : ''}`}
+      aria-label="Main navigation"
+      role="navigation"
+    >
       <div className="brand">
         <img
           src={dictLogo}
